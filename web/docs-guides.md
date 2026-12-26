@@ -44,13 +44,7 @@ Run one controller per data directory. The supplied Linux Compose project starts
 
 ## Guided GitHub installation
 
-For a fresh Linux x86-64 host with Docker Engine and Compose v2, use the stable release installer. Sign in with the GitHub CLI and use `docker login ghcr.io` with a read-only package token for private releases.
-
-```bash
-gh release download -R SatsuyaSystems/Zentauri -p install.sh -O - | bash
-```
-
-When the repository and packages are public, the public command is:
+For a fresh Linux x86-64 host with Docker Engine and Compose v2, use the stable release installer.
 
 ```bash
 curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
@@ -59,7 +53,7 @@ curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/i
 1. Choose **Normal** to use loopback port 7878, or **Custom** to choose a host address and port, HTTPS-only cookies, home identity directory, monitored contexts and workload restrictions. The default has no resource requirements.
 2. Review and confirm the plan. Docker pulls the stable image. The installer creates private storage under `/srv/zentauri` and waits for a healthy controller.
 3. Read the one-time setup code privately and choose **Connect Docker** in the browser. Create the first administrator. If you need the code again, run `docker compose exec -T zentauri cat /data/setup-token` from `~/.config/zentauri` before completing setup.
-4. Save the installation key separately. Add a read-only GHCR login in **Registries** for private [controller updates](#/docs/updates). To change settings, edit `~/.config/zentauri/.env` and run `docker compose up -d --wait` in the same directory.
+4. Save the installation key separately. Use [Update Center](#/docs/updates) to check for new versions. To change settings, edit `~/.config/zentauri/.env` and run `docker compose up -d --wait` in the same directory.
 
 The installer refuses to replace an existing project. Use the existing Compose directory for upgrades.
 
@@ -768,7 +762,7 @@ The built-in public providers require a repository for **List tags**. Some indep
 # updates
 ## Update Zentauri itself
 
-The GitHub download uses `compose.ghcr.yaml` and `ghcr.io/satsuyasystems/zentauri:stable`. During private testing, sign in to GHCR on the host and connect a separate read-only login in **Registries** for the controller. Local builds stay on the source release process. Run `python3 scripts/build_release.py` from the reviewed checkout and then `docker compose up --no-build -d --wait` to install a new local build.
+The GitHub download uses `compose.ghcr.yaml` and `ghcr.io/satsuyasystems/zentauri:stable`. Local builds stay on the source release process. Run `python3 scripts/build_release.py` from the reviewed checkout and then `docker compose up --no-build -d --wait` to install a new local build.
 
 On a standard GitHub installation, sign in as an unrestricted global administrator and select **default**. Open **Update Center → Check for updates**. Review the release version and digest. Finish deployments, check disk space and save an independent backup and installation key. Confirm **Install and restart** only when a short interruption is acceptable. Checks never trigger a scheduled controller restart.
 

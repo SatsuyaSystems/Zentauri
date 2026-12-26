@@ -183,8 +183,8 @@ export function AgentSetup({
                       <summary>How do I get the image?</summary>
                       {entry.image.startsWith('ghcr.io/') ? (
                         <p>
-                          For a private package, sign in with <code>docker login ghcr.io</code> on the target
-                          using a token with read:packages access.
+                          To download the matching agent in advance, run{' '}
+                          <code>docker pull {entry.image}</code> on the target host.
                         </p>
                       ) : (
                         <>

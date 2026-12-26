@@ -4,7 +4,7 @@ This tutorial installs the prebuilt **stable** controller from GitHub Container 
 
 ## 1. Check the host
 
-Open an interactive Bash terminal on the Docker host. Use the same account for Docker login and installation. You need Docker Compose v2 with `--wait-timeout`, access to the local Docker socket and permission to use `sudo` for the private storage directory.
+Open an interactive Bash terminal on the Docker host. You need Docker Compose v2 with `--wait-timeout`, access to the local Docker socket and permission to use `sudo` for the private storage directory.
 
 ```bash
 uname -m
@@ -16,22 +16,6 @@ docker compose up --help | grep wait-timeout
 Look for `x86_64`, a Docker server version and the wait option. The installer targets `/var/run/docker.sock` even if your current CLI context points elsewhere. Anyone who controls this socket can control the host. Review [install.sh](../install.sh) before running it.
 
 ## 2. Get the installer
-
-### Private release
-
-Ask the maintainer for read access to both the repository and the packages. Authenticate the GitHub CLI to download release assets. Sign in to GHCR using an account with package read permission. Enter a GitHub personal access token (classic) with `read:packages` at Docker's password prompt.
-
-```bash
-gh auth login --hostname github.com --web
-docker login ghcr.io -u YOUR_GITHUB_LOGIN
-gh release download -R SatsuyaSystems/Zentauri -p install.sh -O - | bash
-```
-
-The account used to install the controller only needs to pull images. Never distribute a publisher's credentials. If the maintainer has sent you the ZIP directly, extract it, review the script and run `bash install.sh`. You still need access to the private package.
-
-### Public release
-
-Once the repository and packages are public, the short command will work without a GitHub account:
 
 ```bash
 curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
@@ -67,8 +51,7 @@ Review the image, address, data directory and policies. Confirm installation. Do
 2. Open [the local dashboard](http://127.0.0.1:7878) or the configured endpoint. For a remote server with default settings use an SSH tunnel from your workstation, for example `ssh -L 7878:127.0.0.1:7878 user@server`.
 3. Choose **Connect Docker**, enter the code and create an administrator with a unique password of at least 12 characters. Until setup completes, restarting the controller generates a new code.
 4. Check **Dashboard** and **Containers** on **default**. Existing workloads are discovered automatically.
-5. For private web updates, connect `ghcr.io` in **Registries** with a separate read-only credential. The controller does not inherit the host account's Docker login.
-6. Save a separate protected copy of `/srv/zentauri/installation.key`. Review [backups](backup.md) and [home HTTPS access](https.md#home-network-access).
+5. Save a separate protected copy of `/srv/zentauri/installation.key`. Review [backups](backup.md) and [home HTTPS access](https.md#home-network-access).
 
 To retrieve the setup code before the first account exists:
 
@@ -89,7 +72,7 @@ Expect a healthy controller and a JSON response with the running version. Adjust
 
 | Symptom | Action |
 | --- | --- |
-| Download returns 404 or denied | Check repository read permission, package read permission and the login of the current Docker account. Private release URLs need authentication. |
+| Download fails | Check the [latest release](https://github.com/SatsuyaSystems/Zentauri/releases/latest) for `install.sh`. Confirm that the host can reach GitHub and `ghcr.io`. |
 | Existing installation detected | Use its Compose directory and the update guide. The installer refuses to overwrite a project, configuration or data. |
 | Port in use | Change `ZENTAURI_HOST_PORT` in the saved `.env` and run `docker compose up -d --wait` there. |
 | Data directory unavailable | For a fresh install only, verify `/srv/zentauri` exists with root ownership and 0700 permissions. Check the custom home directory too. |

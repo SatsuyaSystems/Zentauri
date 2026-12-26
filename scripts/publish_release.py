@@ -41,12 +41,12 @@ def bundle(tag):
     version(tag)
     dest = ROOT / "target" / ("zentauri-" + tag + "-linux-amd64.zip")
     dest.parent.mkdir(exist_ok=True)
-    guide = (ROOT / "docs/releases.md").read_text().split("## Publish from")[0]
+    guide = (ROOT / "docs/releases.md").read_text()
     guide = guide.replace("](setup.md)", "](" + SOURCE + "/blob/main/docs/setup.md)")
     guide = guide.replace("](operations.md)", "](" + SOURCE + "/blob/main/docs/operations.md)")
     guide = guide.replace("](backup.md)", "](" + SOURCE + "/blob/main/docs/backup.md)")
     guide = guide.replace("](../README.md)", "](" + SOURCE + "/blob/main/README.md)")
-    guide = guide.replace("Obtain `compose.ghcr.yaml` from the maintainer or the matching GitHub release. Save it as `compose.yaml` in a new directory.", "Extract the included `compose.yaml` into a new directory and open a terminal there.")
+    guide = guide.replace("Obtain `compose.ghcr.yaml` from the [GitHub release](https://github.com/SatsuyaSystems/Zentauri/releases/latest). Save it as `compose.yaml` in a new directory.", "Extract the included `compose.yaml` into a new directory and open a terminal there.")
     compose = (ROOT / "compose.ghcr.yaml").read_text()
     installer = (ROOT / "install.sh").read_text()
     require("<<'ZENTAURI_COMPOSE'\n" + compose + "ZENTAURI_COMPOSE\n" in installer,

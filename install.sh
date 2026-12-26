@@ -218,7 +218,7 @@ install_zentauri() {
   write_env > "$temp/.env"
   local -a preview=(docker compose --env-file "$temp/.env" -p "$project" -f "$temp/compose.yaml")
   [[ $("${preview[@]}" config --images) == "$image" ]] || fail 'Unexpected image in the Compose configuration.'
-  "${preview[@]}" pull || fail 'Check network access. For private images, run docker login ghcr.io with read:packages access and retry.'
+  "${preview[@]}" pull || fail 'Check Docker connectivity to ghcr.io and the available disk space, then retry.'
   step '2 / 3' 'Preparing private storage and configuration'
   mkdir -p -- "$HOME/.config"
   mkdir -m 0700 -- "$config"

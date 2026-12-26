@@ -8,14 +8,6 @@ Manage Docker containers, Compose stacks and game servers from a self-hosted web
 
 **Zentauri 1.7.0** runs on Linux x86-64 with Docker Engine and Compose v2. The [interactive installer](install.sh) downloads the stable controller from GHCR. Start in an interactive terminal on a fresh host.
 
-**Private release** · Sign in with `gh auth login`, then use `docker login ghcr.io -u YOUR_GITHUB_LOGIN` with a read-only package token. You need repository and package read access.
-
-```bash
-gh release download -R SatsuyaSystems/Zentauri -p install.sh -O - | bash
-```
-
-**When public** · Once the repository and packages are public, use the short command:
-
 ```bash
 curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
 ```
@@ -24,7 +16,7 @@ curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/i
 2. Review the plan. Confirm to pull the image and start Compose. The controller receives full access to the Docker socket.
 3. Display the setup code privately. Open [Zentauri](http://127.0.0.1:7878), choose **Connect Docker** and create your administrator.
 
-Configuration lives in `~/.config/zentauri` and persistent state in `/srv/zentauri`. The installer refuses to overwrite an existing installation. See the [complete setup tutorial](docs/setup.md) for private downloads, SSH access, settings and troubleshooting. Already installed? Use [Update Center or manual upgrades](docs/releases.md).
+Configuration lives in `~/.config/zentauri` and persistent state in `/srv/zentauri`. The installer refuses to overwrite an existing installation. See the [complete setup tutorial](docs/setup.md) for SSH access, settings and troubleshooting. Already installed? Use [Update Center or manual upgrades](docs/releases.md).
 
 ## What you can do
 
@@ -66,7 +58,7 @@ For live use, the service account needs the Docker CLI, permission to access the
 
 ## Manual download
 
-For installation without the wizard, save [compose.ghcr.yaml](compose.ghcr.yaml) as `compose.yaml` in its own directory. Follow the [download, private access and update guide](docs/releases.md). This Linux amd64 installation uses the stable GitHub Container Registry image. Global administrators can review and install releases in **Update Center**. The source checkout below stays on local builds.
+For installation without the wizard, save [compose.ghcr.yaml](compose.ghcr.yaml) as `compose.yaml` in its own directory. Follow the [installation and update guide](docs/releases.md). This Linux amd64 installation uses the stable GitHub Container Registry image. Global administrators can review and install releases in **Update Center**. The source checkout below stays on local builds.
 
 ## Run with Docker Compose
 

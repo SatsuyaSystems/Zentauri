@@ -1,6 +1,6 @@
 # Install and update Zentauri from GitHub
 
-The first target is a single Linux x86-64 Docker Engine host with Compose v2. These instructions require the release packages to have been published. A source checkout and the download use different Compose files. Run one controller per data directory.
+Use a Linux x86-64 host with Docker Engine and Compose v2. A source checkout and the download use different Compose files. Run one controller per data directory.
 
 ## Guided installation
 
@@ -8,9 +8,7 @@ Follow the [setup tutorial](setup.md). The installer supports **Normal** and **C
 
 ## Install from a download
 
-Obtain `compose.ghcr.yaml` from the maintainer or the matching GitHub release. Save it as `compose.yaml` in a new directory. Review the image name, data path and loopback port. The controller controls Docker through its local socket. Only install images from a trusted publisher.
-
-For private packages, the maintainer must grant the tester read access. Sign in on the Docker host with `docker login ghcr.io -u YOUR_GITHUB_LOGIN`. At the password prompt use a personal access token (classic) with `read:packages`. Use a separate, least-privilege account. Public packages allow anonymous pulls.
+Obtain `compose.ghcr.yaml` from the [GitHub release](https://github.com/SatsuyaSystems/Zentauri/releases/latest). Save it as `compose.yaml` in a new directory. Review the image name, data path and loopback port. The controller controls Docker through its local socket. Only install images from a trusted publisher.
 
 On a **fresh** installation run:
 
@@ -22,14 +20,6 @@ docker compose exec -T zentauri cat /data/setup-token
 ```
 
 Open [Zentauri](http://127.0.0.1:7878), choose **Connect Docker** and create the administrator. The default HTTP port is loopback-only. Configure another host binding in Compose or use the optional HTTPS companion. See [operations](operations.md). Keep a separate protected copy of the installation key. Never share the setup code or your Docker configuration.
-
-The controller has its own Docker login. During private testing, use **Registries** to connect `ghcr.io` with a read-only token, or use the following command and enter the token at the prompt.
-
-```sh
-docker compose exec zentauri docker login ghcr.io -u YOUR_GITHUB_LOGIN
-```
-
-Docker can store credentials in `/srv/zentauri/docker/config.json`. Treat that directory and its backups as sensitive. The login is shared by the controller's Docker operations. Never provide a publisher token to an installation. Remove unneeded credentials and revoke test tokens after testing.
 
 ## Update from the web
 
@@ -49,23 +39,4 @@ For an existing download, back up first, review the new Compose file and preserv
 
 To migrate a local source build, verify a published release at least as new as the running build. Keep the project name, data path, home path, environment overrides and ports. Pull the download image before stopping the old controller. Stop that controller, take an offline backup, then start the download Compose project using the same project name. Do not initialize a new data directory. Verify login, workloads and home access before retiring the old Compose file.
 
-The agent setup command uses `ghcr.io/satsuyasystems/zentauri-agent:<controller version>`. Sign in on the target if the package is private. Existing agents remain linked. Upgrade them separately with the matching tag, preserving the original state bind, network binding and controller pin.
-
-## Publish from a trusted checkout
-
-No GitHub workflow is required. Review tracked files and image contents for credentials and personal information. Use a clean, dedicated checkout and Docker configuration. Keep a single publisher active. Both images include the GitHub repository source label. The first release is Linux amd64 only.
-
-```sh
-python3 -B scripts/build_release.py
-python3 -B scripts/publish_release.py
-```
-
-The second command verifies the local images, controller version and agent build stamp and prints the plan. It creates a download ZIP with the installer, Compose and English instructions in `target/` alongside a SHA-256 checksum. It does not push. After testing, commit the reviewed release. Authenticate on the publishing host only with a token (classic) with `write:packages` and package access. Use `docker login ghcr.io -u YOUR_GITHUB_LOGIN` at a private terminal. When authorized, run the following command with the actual Cargo version:
-
-```sh
-python3 -B scripts/publish_release.py --publish 1.7.0
-```
-
-The publisher builds again with cache, reuses an unchanged agent and pushes its numbered tag first. It checks both numbered images by pulling their digests before pointing `zentauri:stable` at the controller digest. Different existing numbered builds are refused. Serialize manual releases because registry tag changes are not atomic across publishers. Publish `install.sh`, `compose.ghcr.yaml`, the ZIP and its checksum as GitHub Release assets for the matching tag. Keep the executable asset named `install.sh` for the one-line command. For private acceptance, test installation with a read-only account on a clean host, then publish a higher test version and verify the full update and recovery path before inviting users.
-
-Keep both packages and the source repository private until approved. Check package access for each image independently. Repository visibility does not automatically make both packages public. See [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) and [package access and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+The agent setup command uses `ghcr.io/satsuyasystems/zentauri-agent:<controller version>`. Existing agents remain linked. Upgrade them separately with the matching tag, preserving the original state bind, network binding and controller pin.

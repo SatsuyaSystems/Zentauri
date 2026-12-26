@@ -1,4 +1,4 @@
-// Real packaged controller for local mode. Browser fixtures only for the unpublished GHCR channel.
+// Real packaged controller for local mode. Browser fixtures only for the GHCR channel.
 const { withController } = require('./browser_controller.cjs')
 const assert = require('node:assert/strict')
 
