@@ -333,6 +333,8 @@ export const actions: Record<string, string> = {
   'deploy.token': 'Webhook rotated',
   'deploy.poll': 'Stack synchronized',
   'deploy.webhook': 'Webhook triggered',
+  'deploy.move': 'Container moved to stack',
+  'deploy.movePreview': 'Container move reviewed',
   'deploy.details': 'Deployment viewed',
   'user.save': 'User saved',
   'user.remove': 'User removed',

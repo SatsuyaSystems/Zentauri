@@ -1,0 +1,100 @@
+.deployment-progress {
+  --indicator: var(--primary);
+  position: sticky;
+  top: 10px;
+  z-index: 5;
+  min-width: 0;
+  container: deployment / inline-size;
+  background: #191624;
+  border: 1px solid #443360;
+  border-radius: 12px;
+  box-shadow: 0 5px 16px #0002;
+}
+.deployment-progress[data-state='completed'] {
+  --indicator: var(--green);
+  background: #121e1d;
+  border-color: #244039;
+}
+.deployment-progress[data-state='failed'] {
+  --indicator: #ff9aaf;
+  background: #24161c;
+  border-color: #55303b;
+}
+.deployment-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 10px 9px 18px;
+  font-size: 13px;
+}
+.deployment-summary > svg.lucide {
+  color: var(--indicator);
+  width: 19px;
+  height: 19px;
+}
+.deployment-message {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deployment-message strong {
+  font-weight: 570;
+}
+.deployment-message bdi {
+  color: var(--indicator);
+}
+.deployment-message span,
+.deployment-elapsed {
+  color: #b7b4c6;
+  font-size: 12.5px;
+}
+.deployment-elapsed {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.deployment-summary a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 530;
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: #ffffff09;
+}
+.deployment-summary a:hover {
+  background: #ffffff13;
+}
+.deployment-summary a svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+@container deployment (max-width: 670px) {
+  .deployment-summary {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 6px 9px;
+    padding: 10px 8px 10px 13px;
+  }
+  .deployment-message {
+    display: grid;
+  }
+  .deployment-summary a {
+    grid-column: 2 / span 2;
+    justify-self: start;
+    background: none;
+    padding: 0;
+  }
+  .deployment-summary > button {
+    grid-row: 1;
+    grid-column: 4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deployment-summary > .spin {
+    animation: none;
+  }
+}

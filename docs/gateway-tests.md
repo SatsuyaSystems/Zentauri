@@ -3,7 +3,7 @@
 Run the smoke tests on a Linux host with Python 3.9+, OpenSSL, local Docker Engine and Compose 2.24.4 or newer. Cache the application image and the exact NGINX and OAuth2 Proxy images pinned in the Compose overlays first. The script selects the local default Docker context, skips builds, and disables pulls.
 
 ```sh
-python3 -B scripts/test_gateway.py zentauri:1.2.0
+python3 -B scripts/test_gateway.py zentauri:1.3.0
 ```
 
 Each scenario uses its own random Compose project, named data volume and temporary CA, keys and credentials. Only the gateway's TLS listener is published on a random IPv4 loopback port. The test removes the Docker socket mount and checks the rendered Compose configuration before starting containers.
@@ -18,7 +18,7 @@ The default smoke test stops at the authorization redirect. The script tears dow
 For a complete gateway login using synthetic identities, install the Python `cryptography` package (for example, Debian's `python3-cryptography`) on the test host. Use the same cached images and run the opt-in OIDC scenario.
 
 ```sh
-python3 -B scripts/test_gateway.py zentauri:1.2.0 --oidc-e2e
+python3 -B scripts/test_gateway.py zentauri:1.3.0 --oidc-e2e
 ```
 
 The test simulates user consent in Python after validating the authorization redirect. It sends the authorization code, state and CSRF cookie to the real HTTPS callback on loopback. OAuth2 Proxy exchanges the single-use code and retrieves the public signing key over the isolated Compose network. The issuer verifies the client, callback and PKCE verifier before issuing a short-lived RS256 ID token with the request nonce. An ephemeral key stays in Python memory. A dedicated Unix socket in a temporary directory connects the HTTPS issuer container to the test process. No additional host port, external identity provider or real credentials are used.

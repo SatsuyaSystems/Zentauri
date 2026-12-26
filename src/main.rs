@@ -17,6 +17,7 @@ mod metrics;
 mod monitor;
 mod omni;
 mod policy;
+mod progress;
 mod sso;
 mod storage;
 mod studio;
@@ -789,10 +790,12 @@ fn allowed(profile: &Value, r: &Request, git_only: bool) -> bool {
                     _ => false,
                 })
         }
-        "deploy.refs" | "deploy.readiness" | "deploy.disableToken" => root,
+        "deploy.refs" | "deploy.readiness" | "deploy.disableToken" | "deploy.progress" => root,
         "deploy.save" => root && (!git_only || r.args["source"] == "git"),
         "deploy.sync" | "deploy.remove" | "deploy.details" | "deploy.token" => root,
-        "deploy.rollback" | "deploy.import" => root && !git_only,
+        "deploy.rollback" | "deploy.import" | "deploy.movePreview" | "deploy.move" => {
+            root && !git_only
+        }
         op if op.starts_with("local.") => root && (local_read(op) || !git_only),
         "deploy.detach"
         | "deploy.templates"
@@ -1102,7 +1105,19 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
         return swarm::action(context, op, args).await;
     }
     if kind == "deploy" {
+        if matches!(op.as_str(), "deploy.movePreview" | "deploy.move")
+            && (!global || !app.unrestricted() || flag("ZENTAURI_RESTRICT_COMPOSE")?)
+        {
+            return Err("Container transfers are disabled by server policy.".into());
+        }
         let mut deploy = app.deploy.lock().await;
+        progress::phase(
+            if matches!(op.as_str(), "deploy.preview" | "deploy.movePreview") {
+                "Reviewing stack configuration"
+            } else {
+                "Checking stack configuration"
+            },
+        );
         if app.git_only
             && (op == "deploy.sync" || (op == "deploy.preview" && args["action"] == "sync"))
             && deploy
@@ -1129,7 +1144,7 @@ async fn action(
     State(app): State<Shared>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
-    Json(r): Json<Request>,
+    Json(mut r): Json<Request>,
 ) -> Response {
     if !trusted(&headers) {
         return denied();
@@ -1144,6 +1159,15 @@ async fn action(
     };
     let ip = addr.ip().to_string();
     let actor = field(&user, "name");
+    // This correlation ID is independent of the reviewed Compose inputs.
+    let correlation = if r.op.starts_with("deploy.") {
+        r.args
+            .as_object_mut()
+            .and_then(|a| a.remove("_progress"))
+            .unwrap_or_default()
+    } else {
+        Value::Null
+    };
     let target = if r.op.starts_with("storage.game") {
         r.args["container"]
             .as_str()
@@ -1203,6 +1227,12 @@ async fn action(
     {
         app.log(actor, &r.op, ctx, target, false, &ip).await;
         return denied();
+    }
+    if r.op == "deploy.progress" {
+        return Json(
+            json!({"phase":progress::current(actor, &r.context, field(&r.args,"request"))}),
+        )
+        .into_response();
     }
     if r.op == "container.configuration"
         && (!app.unrestricted()
@@ -1265,6 +1295,45 @@ async fn action(
             StatusCode::LOCKED,
             "Maintenance mode is active. Changes are disabled.",
         );
+    }
+    // Keep approved deployments and their audit records alive across navigation.
+    if matches!(
+        r.op.as_str(),
+        "deploy.move"
+            | "deploy.save"
+            | "deploy.sync"
+            | "deploy.rollback"
+            | "deploy.remove"
+            | "deploy.preview"
+            | "deploy.movePreview"
+    ) {
+        let task = tokio::spawn(async move {
+            let result = progress::follow(
+                field(&user, "name"),
+                &r.context,
+                correlation.as_str().unwrap_or_default(),
+                run_action(&app, &r, &user),
+            )
+            .await;
+            app.log(
+                field(&user, "name"),
+                &r.op,
+                &r.context,
+                field(&r.args, "name"),
+                result.is_ok(),
+                &ip,
+            )
+            .await;
+            result
+        });
+        return match task.await {
+            Ok(Ok(value)) => Json(value).into_response(),
+            Ok(Err(message)) => fail(StatusCode::BAD_REQUEST, &message),
+            Err(_) => fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Deployment interrupted. Check the stack state before retrying.",
+            ),
+        };
     }
     let result = if r.op == "audit.clear" {
         let (user, address, args) = (actor.to_owned(), ip.clone(), r.args.clone());

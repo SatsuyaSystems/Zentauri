@@ -16,6 +16,7 @@ mod files;
 mod library;
 mod refs;
 mod review;
+mod stack_transfer;
 
 use crate::policy::Policy;
 use axum::http::Uri;
@@ -83,7 +84,9 @@ fn check_game_folder(data: &Path, path: &str) -> Result<()> {
         Ok(meta) if meta.is_dir() => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         _ => {
-            return Err("The games directory is not a regular directory or is inaccessible.".into());
+            return Err(
+                "The games directory is not a regular directory or is inaccessible.".into(),
+            );
         }
     }
     match fs::symlink_metadata(games.join(folder)) {
@@ -328,6 +331,7 @@ async fn execute(
         })
         .spawn()
         .map_err(|_| format!("{message} Check that the CLI is installed."))?;
+    let stderr = child.stderr.take();
     let finish = async {
         let mut data = Vec::new();
         if let Some(output) = child.stdout.take() {
@@ -345,7 +349,12 @@ async fn execute(
         }
         Ok(data)
     };
-    let result = timeout(duration, finish)
+    let drain = async {
+        if let Some(output) = stderr {
+            crate::progress::watch(output).await;
+        }
+    };
+    let result = timeout(duration, async { tokio::join!(finish, drain).0 })
         .await
         .unwrap_or_else(|_| Err(format!("{message} Command timed out.")));
     if result.is_err() && child.id().is_some() {
@@ -630,6 +639,7 @@ impl Revision {
                     &settings.repository,
                 ])
                 .arg(dir);
+            crate::progress::phase("Fetching Git repository");
             run(&mut clone, 120, GIT).await?;
             drop(credentials);
             // Git also accepts a tag as --branch. Never switch automation
@@ -1056,6 +1066,7 @@ impl Deploy {
         if let Some(path) = &self.approvals {
             revision.change = Some(changes::approved(path, &p, &revision, Timestamp::now())?);
         }
+        crate::progress::phase("Validating Compose and storage");
         revision.settings.check_policy()?;
         p.check_binds(&self.root, &revision).await?;
         let mut validation = p.compose(&self.root, &revision)?;
@@ -1070,6 +1081,7 @@ impl Deploy {
         if let Some(ids) = p.imported.take() {
             external::verify(&self.root, &p, p.latest(), &json!(ids), &self.policy).await?;
         }
+        crate::progress::phase("Checking existing containers");
         let mut compose = p.compose(&self.root, &revision)?;
         let live = review::members(&p, true).await?;
         if initial && !live.is_empty() || automatic.as_ref().is_some_and(|members| *members != live)
@@ -1141,6 +1153,10 @@ impl Deploy {
         p.message.clear();
         self.save(&p)?;
         draft.0 = None;
+        crate::progress::phase("Applying Compose configuration");
+        compose
+            .env("COMPOSE_PROGRESS", "plain")
+            .stderr(Stdio::piped());
         let result = run(
             &mut compose,
             600,
@@ -1148,6 +1164,7 @@ impl Deploy {
         )
         .await;
         p.checked = Timestamp::now().as_second();
+        crate::progress::phase("Saving stack revision");
         match &result {
             Ok(()) => {
                 p.pending = None;
@@ -1248,6 +1265,9 @@ impl Deploy {
         project_name(name)?;
         if !valid_context(context) {
             return Err("Invalid Docker context.".into());
+        }
+        if matches!(op, "deploy.movePreview" | "deploy.move") {
+            return self.transfer(context, op, args).await;
         }
         let found = self
             .projects
@@ -1565,6 +1585,10 @@ impl Deploy {
                 if review::members(&p, true).await? != live {
                     return Err("Project membership changed. Review again.".into());
                 }
+                crate::progress::phase("Removing stack resources");
+                compose
+                    .env("COMPOSE_PROGRESS", "plain")
+                    .stderr(Stdio::piped());
                 run(&mut compose, 240, "Could not remove the Compose project.").await?;
                 // Do not delete volumes or checkout files, which may contain bind-mounted data.
                 fs::remove_file(self.root.join(format!("{}.json", p.key())))

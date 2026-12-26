@@ -59,7 +59,7 @@ curl -fsS http://127.0.0.1:7878/healthz
 
 Compose enables the local vault. Keep `/srv/zentauri/installation.key` private and back it up separately. See [Backup Center](#/docs/backup-v1).
 
-Skip the build if the correct `zentauri:1.2.0` image already exists locally. The bind mount maps the host directory to `/data`. The service uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
+Skip the build if the correct `zentauri:1.3.0` image already exists locally. The bind mount maps the host directory to `/data`. The service uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
 
 ## First administrator
 
@@ -132,6 +132,10 @@ curl -I http://127.0.0.1:8181/
 ```
 
 **Loopback belongs to the Docker host.** If the engine is remote, the browser's localhost is usually a different machine. Omitting the host IP can publish the port on every interface.
+
+## Add or transfer a container
+
+Use **Move to stack** on the container page for a reviewed move to a Zentauri-managed editor stack on the same host. The service receives a new Docker ID. Preserve files from the writable layer before transferring it. For eligibility, downtime, volumes and recovery, read [Move a container to a stack](#/docs/external/move-a-container-to-a-stack).
 
 ## Choose a lifecycle action
 
@@ -277,6 +281,8 @@ The **NVIDIA direct (GPU 0)** preset maps specific devices and driver files. It 
 # compose
 ## Deploy a small Compose project
 
+Once you confirm deployment, you can switch to another page in the same tab. The progress banner shows the active stack, operation and elapsed time. Open [Task Manager](#/operations/tasks) to check active and completed tasks.
+
 A global administrator can start a test stack on an unrestricted environment. Check that the host port is unused and that Docker can access the image. Change the example port if needed.
 
 1. Open [Stacks → Deploy stack](#/stacks/deploy). Enter `docs-site` and choose **Compose editor**.
@@ -309,11 +315,19 @@ curl -I http://127.0.0.1:8182/
 Open the test deployment's **Settings** and review **Remove stack**. Confirm that only the test project is affected. Removal can delete containers, project networks and revision history. Named volumes and stored checkout directories are retained. For imported projects that were never deployed, **Detach file** removes only Zentauri's copy.
 
 # templates
+## Install an app in one click
+
+Open **Tools → [App Store](#/app-store)** as a global administrator. Pick an app and check its suggested loopback port. **Install** starts a new stack immediately with its own named volumes. Choose **Customize** first if you need to change the stack name, host port, CPU or memory.
+
+Wait for the result, save any generated password and open **Manage stack** to review startup. Use the displayed address on the Docker host. For MongoDB, authenticate as `root` against `admin`. For PostgreSQL use `postgres` for both the username and initial database. For Nginx, open the HTTP address to check the default site.
+
+See the [first connection table](#/docs/stack-v1/install-an-app-in-one-click) for all nine presets. Choose the full editor below for existing data directories, advanced variables, GPU options or a custom Compose definition.
+
 ## Configure a built-in template
 
 For Minecraft, Factorio and other supported games, use the dedicated [Game servers](#/docs/game-servers) setup.
 
-1. Open [Stacks → App Store](#/stacks/templates). Choose **Built-in apps** and search for Nginx, Redis, Valkey, PostgreSQL, MariaDB, Grafana, Uptime Kuma or Ollama.
+1. Open [Stacks → App Store](#/stacks/templates). Choose **Built-in apps** and search for Nginx, Redis, Valkey, MongoDB, PostgreSQL, MariaDB, Grafana, Uptime Kuma or Ollama.
 2. Select a template and choose an unused loopback port. If you enter an existing host directory, verify what the service can read or write. Nginx can serve files from that directory.
 3. Review CPU and memory. Enter any required password and optional variables. Values are placed in a separate `.env` file. The editor uses Compose substitutions. Administrators can read the stored revision.
 4. For Ollama, review the optional [GPU mappings](#/docs/gpu). Confirm the host driver layout and memory requirements.
@@ -797,7 +811,10 @@ Set these values on the service process. For a container, pass them explicitly t
 ## Core options
 
 # release
-## What to explore in 1.2.0
+## What to explore in 1.3.0
+
+- **[App Store](#/docs/templates)** installs nine common applications with generated credentials where needed.
+- **[Move to stack](#/docs/external/move-a-container-to-a-stack)** adds a standalone container to a managed stack or transfers a service between eligible stacks.
 
 - **[Game servers](#/docs/game-servers)** covers seven presets, player access, game files, scheduled backups and world recovery.
 - **[Host](#/host)** and the [container overview](#/docs/inspect) group runtime details, ports and mounts for easier comparison.

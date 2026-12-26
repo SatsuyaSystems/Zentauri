@@ -226,6 +226,11 @@ export function ServiceHealth({ name, call, onRollback, readOnly }: { name: stri
       window.clearTimeout(timer)
     }
   }, [name, retry])
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [issue,fail]=useState('')
   async function rollback(removeOrphans?:boolean){
     if(!health?.rollback||busy||readOnly)return
@@ -237,6 +242,7 @@ export function ServiceHealth({ name, call, onRollback, readOnly }: { name: stri
         showReview({action:'rollback',args,text:'Roll back '+name,plan})
       }else{
         await latest.current('deploy.rollback',{...review.args,review:review.plan.review,removeOrphans})
+        if (!mounted.current) return
         showReview(undefined)
         check(x=>x+1)
         onRollback?.(name+' rolled back')

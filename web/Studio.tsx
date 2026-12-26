@@ -23,7 +23,7 @@ import { GpuTile } from './GpuCenter'
 import { resourceHash, editable } from './resourceRoutes'
 import { versions } from './VersionBadge'
 import { diagnostics, portBindings } from './insights'
-import { clearTasks, useTasks } from './tasks'
+import { clearTasks, useTaskClock, useTasks } from './tasks'
 import { ProjectFiles } from './FileTools'
 import './studio.css'
 type Base = { call: Call; context: string; open: Open }
@@ -539,7 +539,7 @@ function Notifications({ read, ack, data }: Props) {
   )
 }
 export function TaskIndicator({ scope }: { scope: string }) {
-  const active = useTasks(scope).filter((t) => !t.end)
+  const active = useTasks(scope).filter((t) => !t.end && !t.deployment)
   return active.length ? (
     <a className="ztask" href="#/operations/tasks">
       <Activity />
@@ -549,6 +549,7 @@ export function TaskIndicator({ scope }: { scope: string }) {
 }
 function Tasks({ scope }: { scope: string }) {
   const rows = useTasks(scope)
+  const time = useTaskClock(rows.some((r) => !r.end))
   return (
     <>
       <p>
@@ -561,12 +562,15 @@ function Tasks({ scope }: { scope: string }) {
       </div>
       {rows.map((r) => (
         <div key={r.id} className="zline">
-          <b>{r.op}</b>
+          <b>
+            {r.deployment?.stack || r.op}
+            {r.deployment?.stack && <small>{r.op}</small>}
+          </b>
           <span>
             {r.status}
             <small>{new Date(r.start).toLocaleString()}</small>
           </span>
-          {(((r.end || Date.now()) - r.start) / 1000).toFixed(1)} s
+          {(Math.max(0, (r.end ?? time) - r.start) / 1000).toFixed(1)} s
         </div>
       ))}
       {!rows.length && <p>No tasks yet.</p>}

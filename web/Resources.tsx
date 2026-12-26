@@ -23,6 +23,7 @@ import {
   Download,
   LayoutDashboard,
   MemoryStick,
+  MoveRight,
   PencilLine,
   ShieldCheck,
   Terminal as TerminalIcon,
@@ -73,11 +74,12 @@ import { StackActions, StackDialog, MembershipButton, type Membership } from './
 import { LocalDialog } from './Local'
 import { ResourcePage } from './ResourcePage'
 import { gpuOverride } from './gpuOverride'
-import { canAct, canCommit, health, editable, containerTabs, resourceHash } from './resourceRoutes'
+import { canAct, canCommit, canTransfer, health, editable, containerTabs, resourceHash } from './resourceRoutes'
 
 const Workloads = lazy(() => import('./Workloads').then(({ Workloads }) => ({ default: Workloads })))
 const Deployment = lazy(() => import('./Deploy').then(({ DeployModal }) => ({ default: DeployModal })))
 const Terminal = lazy(() => import('./Terminal'))
+const StackTransfer = lazy(() => import('./StackTransfer'))
 
 export const creates: Record<string, [string, string, string]> = {
   Containers: ['container.create', 'Container', 'Create container'],
@@ -187,6 +189,7 @@ export function Controls({
   admin,
   full = false,
   readable = operator,
+  transfer = false,
 }: {
   c: Container
   open: Open
@@ -194,6 +197,7 @@ export function Controls({
   admin: boolean
   full?: boolean
   readable?: boolean
+  transfer?: boolean
 }) {
   const detail = (tab = 'Overview') => open({ op: 'detail', container: c, tab })
   const control = (verb: string, label: string, icon: ReactNode) =>
@@ -255,6 +259,12 @@ export function Controls({
           <button onClick={() => open({ op: 'stack', name: c.stack })}>
             <Layers />
             Manage service
+          </button>
+        )}
+        {transfer && (
+          <button onClick={() => open({ op: 'deploy.move', container: c })}>
+            <MoveRight />
+            Move to stack
           </button>
         )}
         {actions}
@@ -563,7 +573,12 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                   </td>
                 )}
                 <td className="col-actions" onClick={(e) => e.stopPropagation()}>
-                  <Controls {...props} operator={operating(props, c)} c={c} />
+                  <Controls
+                    {...props}
+                    operator={operating(props, c)}
+                    c={c}
+                    transfer={props.advanced && canTransfer(data, c)}
+                  />
                 </td>
               </tr>
             ))}
@@ -918,6 +933,12 @@ export function ResourceView({
     )
   if (op === 'image.check' && name)
     return <Update name={name} close={close} call={call} open={open} demo={demo} />
+  if (op === 'deploy.move' && props.advanced && !demo && c && canTransfer(data, c))
+    return (
+      <Suspense fallback={<Loading />}>
+        <StackTransfer container={c} {...{ data, call, open, close, done, refresh }} />
+      </Suspense>
+    )
   if (['deploy.save', 'deploy.templates', 'deploy.sources'].includes(op))
     return (
       <Suspense fallback={<Loading />}>
@@ -981,6 +1002,12 @@ export function ResourceView({
                 <Download />
                 Export Compose
               </button>
+              {props.advanced && canTransfer(data, c) && (
+                <button onClick={() => open({ op: 'deploy.move', container: c })}>
+                  <MoveRight />
+                  Move to stack
+                </button>
+              )}
               {props.advanced && canCommit(c) && (
                 <button onClick={() => open({ op: 'workload.commit', container: c })}>
                   <Box />

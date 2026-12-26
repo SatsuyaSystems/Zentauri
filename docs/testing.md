@@ -4,6 +4,22 @@ Zentauri's main integration target is **one Linux host running Docker Engine and
 
 Use the release results to see what ran and the [developer commands](#reproduce-the-checks) to repeat individual checks. A test script in the repository describes a scenario. Only a recorded run establishes a result for a particular build.
 
+## 1.3.0 release results
+
+These runs used Docker Engine 29.7.2 on one Linux host. The host CLI used Compose 2.40.3. The packaged controller uses the Compose client in its own image. The test controller had separate accounts and data. Its temporary stacks, containers, networks and volumes shared the host's default Docker engine.
+
+| Area | Verified locally | Limits |
+| --- | --- | --- |
+| Build and logic | The TypeScript check, production web build, 74 web tests and 167 regular Rust tests passed. The two opt-in Rust tests passed separately against the local inventory and a disposable Compose stack. | The web build warned about the size of the main JavaScript chunk. No performance benchmark was run. |
+| Offline help | Chromium opened all 54 English articles in the packaged demo workspace at 1366 and 320 pixels. The checks covered headings, content, viewport overflow and browser errors. | These checks did not execute every procedure described in the manual or test other browser engines. |
+| Game servers | The packaged controller produced Compose previews for all seven games at both widths. An isolated Factorio server hosted on loopback with a custom host directory. The test stopped the server, edited, uploaded and downloaded files, verified and restored a backup, then changed the player limit and checked the retained history. | Minecraft Java and Bedrock, Valheim, Terraria, Satisfactory and Palworld were previewed only. Neither Minecraft EULA was accepted. No game client connected. The scheduled backup tests used a separate fixture in 1.2.0. |
+| App Store | Automated tests checked template generation for all nine apps. Chromium installed Nginx with one click and customized PostgreSQL, MongoDB, Redis, Valkey and MariaDB. Tests verified loopback ports, volumes, resource limits and generated credentials. Nginx served its home page, both SQL databases answered a query and MongoDB accepted an authenticated ping. Redis and Valkey rejected anonymous access and responded to authenticated clients. | Grafana, Uptime Kuma and Ollama were not started. The tests did not expose a public endpoint, migrate a user database or exercise application upgrades. |
+| Deployment progress | With automatic inventory polling disabled, Chromium left the Nginx preview and saw the inventory refresh after deployment. During a transfer it visited Task Manager and Volumes, returned to the old URL and opened the destination stack. The backend reported stopping, starting and checking replacement health. Unit tests covered user and context isolation, late responses and polling failures. | Live progress belongs to the current tab. A reload clears the tab's task history. A successful Compose operation does not guarantee application readiness. |
+| Container moves | A standalone container joined one stack and then moved to another. The checks verified a persistent file, host port, environment, stack revisions and unrelated container IDs. A separate exercise moved the last service out of a project. A failed health check restored the original running container and prior stack revision. | Replacement changes the Docker ID. Unmounted files are lost. The tests did not simulate power loss, simultaneous external changes or rollback of writes to shared data. |
+| Local upgrade | A stopped 1.1.0 installation was backed up. Its checksum and an isolated restore of the configuration were verified before replacing only the controller. The 1.3.0 service passed its health check, recognized the initialized data directory and served the new web assets. | The archive excludes the installation key, game worlds and game archives. The check did not perform a full host rebuild or a downgrade. |
+
+For multi-host and cluster features, see the [platform matrix](#multiple-hosts-and-other-platforms). The earlier release results below record separate test runs.
+
 ## 1.2.0 release results
 
 These checks used one local Linux Docker Engine, the native debug server and Chromium. Each live deployment used disposable test resources.
@@ -95,8 +111,8 @@ The packaged tests run a temporary controller with Docker socket access and crea
 
 ```sh
 docker compose build
-python3 -B scripts/test_docker.py zentauri:1.2.0
-python3 -B scripts/test_external.py zentauri:1.2.0
+python3 -B scripts/test_docker.py zentauri:1.3.0
+python3 -B scripts/test_external.py zentauri:1.3.0
 ```
 
 For file and backup tests, cache the exact Python helper image pinned in [test_storage.py](../scripts/test_storage.py). The [game storage test](../scripts/test_game_storage.py) gives the helper image a temporary Minecraft repository tag. It exercises real Docker mounts, file operations, archive verification, failed extraction and restoration using disposable data. The `--scheduled` option also waits up to 85 seconds for a scheduled run. The temporary image runs Python. A game itself must be tested separately.
@@ -114,9 +130,14 @@ Install Playwright and its Chromium runtime separately. Set `PLAYWRIGHT_MODULE` 
 node scripts/test_registry_ui.cjs
 node scripts/test_audit_cleanup.cjs target/release/zentauri
 node scripts/test_layout.cjs target/release/zentauri
-node scripts/test_docs.cjs zentauri:1.2.0
+node scripts/test_docs.cjs zentauri:1.3.0
 node scripts/test_game_servers.cjs target/release/zentauri
+ZENTAURI_TEST_FACTORIO=1 node scripts/test_game_servers.cjs zentauri:1.3.0
+node scripts/test_apps_moves.cjs zentauri:1.3.0
+ZENTAURI_EXTRA_APPS=1 node scripts/test_apps_moves.cjs zentauri:1.3.0
 ```
+
+Run the app tests on a disposable default Docker engine with the `nginx` project name available and `node:24-bookworm-slim` in the local image cache. The default run installs Nginx, PostgreSQL and MongoDB and tests transfers. The extra run installs Redis, Valkey and MariaDB. Docker may pull app images. The tests remove their workloads and leave the images cached.
 
 For a separate live Factorio run, set `ZENTAURI_TEST_FACTORIO=1` on the game server command. The run can download a game image and leave it cached. A Compose preview checks configuration. Confirm server startup, client connectivity and saved progress separately for each game and version you plan to use.
 

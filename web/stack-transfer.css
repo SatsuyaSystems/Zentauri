@@ -1,0 +1,164 @@
+.stack-transfer {
+  container: stack-transfer / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.move-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.stack-transfer .panel-head {
+  border-bottom: 1px solid var(--line);
+}
+.stack-transfer :is(h2, h3) svg,
+.move-flow svg {
+  color: var(--primary);
+}
+.stack-transfer h2:focus {
+  outline: none;
+}
+.stack-transfer dl {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 4px var(--panel-x);
+}
+.stack-transfer dl > div {
+  display: grid;
+  grid-template-columns: minmax(106px, 30%) minmax(0, 1fr);
+  align-items: baseline;
+  padding: 14px 0;
+  gap: 12px;
+}
+.stack-transfer dl > div + div,
+.stack-transfer dl + .panel-head,
+.stack-transfer .move-mount + .move-mount {
+  border-top: 1px solid var(--hair);
+}
+.stack-transfer dt,
+.stack-transfer dd {
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  margin: 0;
+  font-size: 13px;
+}
+.stack-transfer dt {
+  color: var(--muted);
+}
+.stack-transfer code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.move-flow,
+.move-mount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: var(--panel-y) var(--panel-x);
+  min-width: 0;
+}
+.move-flow {
+  border-bottom: 1px solid var(--hair);
+  background: #aa84ff08;
+}
+.move-flow small,
+.move-mount small {
+  display: block;
+  margin-bottom: 4px;
+}
+.move-mount > svg {
+  color: var(--dim);
+}
+.stack-transfer form {
+  gap: 0;
+}
+.move-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: var(--panel-x);
+}
+.move-body > button {
+  align-self: flex-start;
+}
+.move-body :is(input, select) {
+  height: 40px;
+  font-weight: 400;
+}
+.move-body label + small {
+  margin-top: -9px;
+}
+.move-body .move-invalid {
+  color: #ffadbd;
+}
+.move-date,
+.move-notice h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.move-date svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.move-notice {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  background: #f7bd6308;
+  border: 1px solid #f7bd632e;
+  color: #d3ccd0;
+  border-radius: 9px;
+}
+.move-notice h3 {
+  font-size: 13px;
+  font-weight: 560;
+  color: #f4d2a6;
+}
+.stack-transfer .move-notice h3 svg {
+  color: inherit;
+}
+.move-notice ul {
+  padding-left: 17px;
+  margin: 0;
+}
+.move-notice li + li {
+  margin-top: 5px;
+}
+.stack-transfer footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 14px var(--panel-x);
+  border-top: 1px solid var(--line);
+}
+@container stack-transfer (max-width: 780px) {
+  .move-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stack-transfer dl > div {
+    padding: 10px 0;
+  }
+}
+@container stack-transfer (max-width: 420px) {
+  .move-columns {
+    --panel-x: 15px;
+  }
+  .move-flow,
+  .move-mount {
+    gap: 10px;
+  }
+  .stack-transfer dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .stack-transfer footer button {
+    flex: 1;
+  }
+}

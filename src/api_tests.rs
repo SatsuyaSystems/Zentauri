@@ -350,7 +350,7 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
         ),
         (
             4,
-            "omni.list omni.review omni.create deploy.import deploy.detach",
+            "omni.list omni.review omni.create deploy.import deploy.detach deploy.movePreview deploy.move",
         ),
         (
             4,
@@ -378,6 +378,8 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
                         "deploy.save"
                             | "deploy.rollback"
                             | "deploy.import"
+                            | "deploy.movePreview"
+                            | "deploy.move"
                             | "container.create"
                             | "swarm.scale"
                             | "swarm.update"

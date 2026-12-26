@@ -444,7 +444,7 @@ export function Docs({ hash }: { hash: string }) {
           Documentation
         </a>
         <a href={address('release')} className="zd-version">
-          v1.2.0
+          v1.3.0
         </a>
         <div className="zd-search">
           <Search />

@@ -1,5 +1,5 @@
 import type { DialogState } from './Resources'
-import { stackNames, type Snapshot } from './model.ts'
+import { stackNames, type Container, type Deployment, type Snapshot } from './model.ts'
 import { registryCatalog } from './registryCatalog.ts'
 
 type Permissions = {
@@ -29,6 +29,7 @@ const routes: Record<string, string> = {
   'workload.update': 'containers/update',
   'workload.rollback': 'containers/rollback',
   'workload.compose': 'containers/export',
+  'deploy.move': 'containers/move',
   'local.logs': 'containers/logs',
   stack: 'stacks/view',
   'deploy.save': 'stacks/deploy',
@@ -105,9 +106,13 @@ export function resourceRoute(hash: string, data: Snapshot, roles: Permissions):
     if (value && !data.networks.some((item) => item.name === value)) return
     return { op, ...(value ? { name: value } : {}), ...(container ? { container } : {}) }
   }
-  if (op === 'detail' || op === 'workload.edit' || op === 'workload.commit') {
+  if (op === 'detail' || op === 'workload.edit' || op === 'workload.commit' || op === 'deploy.move') {
     const container = data.containers.find((c) => c.id === value)
     if (!container) return
+    if (op === 'deploy.move')
+      return advanced && global && admin && !gitOnly && canTransfer(data, container)
+        ? { op, container }
+        : undefined
     if (op === 'workload.commit') return advanced && canCommit(container) ? { op, container } : undefined
     if (op === 'workload.edit') {
       if (!advanced || !editable(container)) return
@@ -160,16 +165,41 @@ export function resourceRoute(hash: string, data: Snapshot, roles: Permissions):
   return { op }
 }
 
-export function editable(c: Snapshot['containers'][number]) {
+function managedEditor(project: Deployment) {
+  return project.source === 'editor' && !project.imported && project.status === 'deployed'
+}
+
+export function transferDestinations(data: Snapshot, c: Container) {
+  return data.deployments
+    .filter((d) => d.name !== c.stack && managedEditor(d))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function canTransfer(data: Snapshot, c: Container) {
+  if (!replaceable(c)) return false
+  if (!c.stack) return true
+  return (
+    !!c.service &&
+    data.deployments.some((d) => d.name === c.stack && managedEditor(d)) &&
+    !data.containers.some(
+      (other) => other.id !== c.id && other.stack === c.stack && other.service === c.service && !other.oneOff,
+    )
+  )
+}
+
+function replaceable(c: Container) {
   return (
     ['created', 'exited', 'running'].includes(c.state) &&
     !c.swarmStack &&
     !c.oneOff &&
     !c.protected &&
-    !c.stack &&
     !c.swarmService &&
     !/^zentauri-(rollback|stage)-/.test(c.name)
   )
+}
+
+export function editable(c: Container) {
+  return !c.stack && replaceable(c)
 }
 
 export function canCommit(c: Snapshot['containers'][number]) {

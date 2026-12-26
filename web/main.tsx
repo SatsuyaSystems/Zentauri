@@ -21,6 +21,7 @@ import {
   Database,
   Images,
   Gamepad2,
+  Store,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -80,12 +81,14 @@ import './docker.css'
 import './workspace.css'
 import { usePreference } from './ListViews'
 import { Wrench, HardDriveDownload } from 'lucide-react'
-import { track, scopes } from './tasks'
+import { track, trackDeployment, scopes } from './tasks'
+import { DeploymentProgress } from './DeploymentProgress'
 import { Studio, OverviewTools, LabelRule, TaskIndicator } from './Studio'
 import { BackupCenter } from './BackupCenter'
 import { ResourcePage, ResourceParent } from './ResourcePage'
 import { resourceHash, resourceRoute } from './resourceRoutes'
 
+const QuickApps = lazy(() => import('./QuickApps'))
 const GameServers = lazy(() => import('./GameServers'))
 const Documentation = lazy(() => import('./Docs').then((m) => ({ default: m.Docs })))
 const pages: Record<string, LucideIcon> = {
@@ -105,6 +108,7 @@ const pages: Record<string, LucideIcon> = {
   Kubernetes: ShipWheel,
   Operations: Wrench,
   Backups: HardDriveDownload,
+  'App Store': Store,
   'Game servers': Gamepad2,
   Governance: ShieldCheck,
   'Users & teams': UsersRound,
@@ -113,11 +117,12 @@ const pages: Record<string, LucideIcon> = {
 }
 const groups: Record<string, string[]> = {
   Workspace: ['Dashboard', 'Containers', 'Stacks', 'Images', 'Volumes', 'Networks', 'Activity', 'Host'],
-  Tools: ['Game servers', 'Operations', 'Update Center', 'Backups', 'Registries'],
+  Tools: ['App Store', 'Game servers', 'Operations', 'Update Center', 'Backups', 'Registries'],
   Platforms: ['Environments', 'Swarm', 'Kubernetes'],
   Administration: ['Users & teams', 'Governance', 'Audit log', 'Settings'],
 }
 const management = [
+  'App Store',
   'Game servers',
   'Operations',
   'Backups',
@@ -345,7 +350,7 @@ function Workspace({
   const me = session.user!
   const allowedPages = Object.keys(pages).filter(
     (p) =>
-      (!demo || !['Operations', 'Backups', 'Game servers'].includes(p)) &&
+      (!demo || !['Operations', 'Backups', 'Game servers', 'App Store'].includes(p)) &&
       (me.admin || !management.includes(p)),
   )
   const [hash, setHash] = useState(location.hash)
@@ -444,12 +449,49 @@ function Workspace({
     limits: session.limits,
     restricted: session.restricted,
   }
+  const loader = useRef<() => Promise<void>>(async () => {})
+  const [lastMove, setLastMove] = useState<{ scope: string; route: string; stack: string }>()
+  const activeScope = useRef(scope)
+  activeScope.current = scope
+  useEffect(() => {
+    activeScope.current = scope
+    return () => {
+      activeScope.current = ''
+    }
+  }, [scope])
   const call: Call = useCallback(
     async <T,>(op: string, args: Args = {}) => {
       if (demo) return sim(context, op, args) as T
+      if (global && /^deploy\.(preview|movePreview|move|save|sync|rollback|remove)$/.test(op)) {
+        const preview = op === 'deploy.preview' || op === 'deploy.movePreview'
+        try {
+          const result = await trackDeployment<T>(
+            scope,
+            op,
+            String(args.name || ''),
+            (request) => api<T>('action', { context, op, args: { ...args, _progress: request } }),
+            (request) =>
+              api<{ phase: string }>('action', { context, op: 'deploy.progress', args: { request } }),
+          )
+          if (op === 'deploy.move' && activeScope.current === scope) {
+            setLastMove({ scope, route: '#/containers/move/' + args.id, stack: String(args.name) })
+          }
+          return result
+        } finally {
+          // A quick install can leave the initial page before its preview completes.
+          // Refresh even after navigating back to the same URL. Let the original
+          // view request its own refresh first when it is still mounted.
+          if (!preview) {
+            const previous = requestId.current
+            window.setTimeout(() => {
+              if (activeScope.current === scope && previous === requestId.current) void loader.current()
+            }, 0)
+          }
+        }
+      }
       return await track(scope, op, () => api<T>('action', { context, op, args }))
     },
-    [context, demo, sim, scope],
+    [context, demo, sim, scope, global],
   )
   useEffect(() => {
     if (!label || demo || !global || !context || data === blank) return
@@ -512,7 +554,6 @@ function Workspace({
     },
     [context, call, data === blank, demo, global],
   )
-  const loader = useRef(refresh)
   loader.current = refresh
   useEffect(() => {
     setProblem('')
@@ -522,8 +563,10 @@ function Workspace({
       ++requestId.current
     }
   }, [context])
+  // During a transfer Docker replaces the source ID before the destination page opens.
+  const moving = hash.startsWith('#/containers/move/')
   useEffect(() => {
-    if (!poll) return
+    if (!poll || moving) return
     let timeout: number
     let active = true
     function schedule() {
@@ -537,7 +580,7 @@ function Workspace({
       active = false
       clearTimeout(timeout)
     }
-  }, [poll, context])
+  }, [poll, context, moving])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => say(''), 3400)
@@ -600,7 +643,7 @@ function Workspace({
   )
   const activePages =
     Object.keys(creates).includes(page) ||
-    ['Update Center', 'Activity', 'Dashboard', 'Host', 'Game servers'].includes(page)
+    ['Update Center', 'Activity', 'Dashboard', 'Host', 'App Store', 'Game servers'].includes(page)
   const connected = data !== blank && !problem
   const storage = page === 'Volumes' && connected && global && admin && !gitOnly && !session.restricted
   const screen = nested && data !== blank ? resourceRoute(hash, data, props) : undefined
@@ -803,7 +846,12 @@ function Workspace({
         </header>
         <main className="content">
           <VersionsProvider data={data} enabled={global && !demo}>
-            {global && !demo && <TaskIndicator scope={scope} />}
+            {global && !demo && (
+              <>
+                <TaskIndicator scope={scope} />
+                <DeploymentProgress scope={scope} />
+              </>
+            )}
             <ViewState mode={nested || page === 'Docs' ? 'hidden' : 'visible'}>
               <div className="title-row">
                 <h1>{page}</h1>
@@ -829,10 +877,16 @@ function Workspace({
                       }
                     >
                       {global && !demo && !gitOnly && !session.changeControl && (
-                        <button onClick={() => go('Game servers')}>
-                          <Gamepad2 />
-                          Game server
-                        </button>
+                        <>
+                          <button onClick={() => go('App Store')}>
+                            <Store />
+                            Install an app
+                          </button>
+                          <button onClick={() => go('Game servers')}>
+                            <Gamepad2 />
+                            Game server
+                          </button>
+                        </>
                       )}
                       {createPages.map((p) => {
                         const [op, , label] = creates[p]
@@ -925,6 +979,15 @@ function Workspace({
                     refresh={refreshButton}
                     {...props}
                   />
+                ) : lastMove?.scope === scope && lastMove.route === hash && global ? (
+                  <ResourcePage title="Container moved" onClose={toList}>
+                    <Empty>
+                      Docker replaced this container with a service in {lastMove.stack}.
+                      <a className="action-link" href={resourceHash({ op: 'stack', name: lastMove.stack })}>
+                        <Layers /> View destination stack
+                      </a>
+                    </Empty>
+                  </ResourcePage>
                 ) : (
                   <ResourcePage title="Page unavailable" onClose={toList}>
                     <Empty>
@@ -1013,6 +1076,14 @@ function Workspace({
                       advanced={advanced}
                     />
                   )
+                ) : page === 'App Store' ? (
+                  <Suspense fallback={<Loading />}>
+                    <QuickApps
+                      key={context}
+                      {...{ call, data, session, connected }}
+                      refresh={() => refresh(true)}
+                    />
+                  </Suspense>
                 ) : page === 'Game servers' ? (
                   <Suspense fallback={<Loading />}>
                     <GameServers

@@ -207,7 +207,13 @@ export function DeployModal({
   const saved = fields(project, gitOnly)
   const changed = JSON.stringify(saved) !== JSON.stringify(draft)
   const unsaved = changed || !!(project && display !== (project.displayName ?? ''))
-  const navigation = useStackNavigation(!finished && (unsaved || !!review), busy)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const deploying = !!review && busy
+  const navigation = useStackNavigation(!finished && !deploying && (unsaved || !!review), busy)
   const clearsWebhook =
     project?.webhookEnabled &&
     (project.source==='editor'||draft.source !== 'git' ||draft.pull!==saved.pull||draft.stablePaths!==saved.stablePaths||
@@ -219,6 +225,7 @@ export function DeployModal({
       draft.file.trim() !== project.file ||
       JSON.stringify(draft.files) !== JSON.stringify(project.files ?? []))
   function cancel() {
+    if (deploying) return onClose()
     if (busy) return
     if (review) {
       setReview(undefined)
@@ -261,6 +268,7 @@ export function DeployModal({
         setPrompt(undefined)
       } else {
         await call('deploy.' + action, args)
+        if (!mounted.current) return
         if (!demo && ['save', 'sync', 'rollback'].includes(action)) {
           navigation.leave()
           setReview(undefined)
@@ -269,6 +277,7 @@ export function DeployModal({
         } else navigation.leave(() => onDone(text))
       }
     } catch (err) {
+      if (!mounted.current) return
       setError(message(err))
       if(args.review && ['save','sync','rollback'].includes(action) && !demo){
         try{
@@ -470,7 +479,7 @@ export function DeployModal({
                 : 'Create a Docker Compose project'
       }
       onClose={cancel}
-      status={unsaved && <span className="pill">Unsaved changes</span>}
+      status={deploying ? <span className="pill">Running in background</span> : unsaved && <span className="pill">Unsaved changes</span>}
     >
       <div className="stack-page col">
         {navigation.confirmation}

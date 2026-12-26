@@ -10,7 +10,8 @@ Use this guide on a local Docker Engine with Docker Compose. Start in **Stacks**
 | Keep a shortcut to an externally managed project | Add to Zentauri or Track only | Saves an assignment without changing Docker |
 | Investigate one broken service | Open stack → Live logs | Reads selected container logs |
 | Bring existing YAML under revision control in Zentauri | Import Compose file → Compare with Docker | Stores a verified copy only after you confirm |
-| Try a known app | App Store → Built-in apps | Opens a draft to inspect before deployment |
+| Install a preset immediately | Tools → App Store → Install | Creates a new local stack with dedicated storage |
+| Try a known app | Stacks → App Store → Built-in apps | Opens a draft to inspect before deployment |
 | Reuse a local definition | App Store → Saved templates | Copies YAML or a repository reference into the editor |
 | Track changes from Git | Deploy stack → Git repository | Fetches the selected branch or tag when deployed |
 | Deploy a changed image on a schedule | Managed editor stack → Configuration → Automatic image updates | Reapplies the project when an eligible tag changes |
@@ -37,13 +38,34 @@ Choose **Live logs** on the stack overview. Up to eight containers open directly
 - **Open logs** combines the chosen IDs. The viewer reads up to 300 recent lines per source and refreshes about every three seconds. Pause while inspecting a message or filter the output.
 - A replacement with the same name has a different Docker ID. Reopen the stack and select the new member. A stopped service may still have readable history depending on its log driver.
 
+## Install an app in one click
+
+Open **Tools → App Store** on a connected host as a global administrator. **Install** starts a deployment immediately. Zentauri picks an available project name and loopback port and creates a new stack with dedicated volumes. It checks the resolved Compose plan against the preset before applying it. Docker can download missing images. The first startup may take several minutes.
+
+Choose **Customize** first to set the stack name, host port, CPU and memory. This screen keeps the host address on `127.0.0.1`. Connect on the Docker host. If your browser runs elsewhere, a loopback address in the browser refers to your own computer.
+
+| App | First connection |
+| --- | --- |
+| MongoDB | Use the displayed host and port, user `root` and authentication database `admin`. |
+| PostgreSQL | Open database `postgres` as user `postgres`. Create a separate role for your application. |
+| Nginx | Open the local HTTP address to see the default site. Nginx reads the generated site volume read-only. |
+| MariaDB | Use the generated `root` password for initial setup. Create a database and a dedicated user before connecting an application. |
+| Redis and Valkey | Authenticate as `default`. The presets enable append-only persistence. |
+| Grafana | Sign in as `admin` and configure a data source. |
+| Uptime Kuma | Open the setup page and create the administrator account before sharing access. |
+| Ollama | The preset runs on CPU and starts with an empty model library. Add models separately. |
+
+Choose **Reveal password** or **Copy password** on the result screen. Store generated credentials in your password manager. Global administrators can also read the saved stack environment. Changing a variable on an initialized database may leave the current password unchanged. Rotate it in the application and update dependent services.
+
+Open **Manage stack** to inspect startup and logs. A completed deployment can still be initializing. If the stack was saved and startup failed, fix the cause and retry that stack. Starting a new installation creates a separate project. Use [volume backups](storage.md#backups) and the database's native tools to protect application data before removal or upgrades.
+
 ## Launch an app from the App Store
 
-Choose **Stacks → App Store → Built-in apps**. Search by app name, category or image. The catalog includes Nginx, Redis, Valkey, PostgreSQL, MariaDB, Grafana, Uptime Kuma and Ollama.
+Choose **Stacks → App Store → Built-in apps**. Search by app name, category or image. The catalog includes Nginx, Redis, Valkey, MongoDB, PostgreSQL, MariaDB, Grafana, Uptime Kuma and Ollama.
 
 1. Choose an app and enter a unique project ID. Check the loopback host port against Docker and other programs on the host. A mapping to `127.0.0.1` is intended for clients on this computer.
 2. Review CPU, memory, storage and optional environment variables. A named project volume provides persistence. A bind path must already exist on the Docker host with the required permissions. Nginx can serve an existing read-only document directory.
-3. For PostgreSQL, MariaDB or Grafana enter a new password. The generated Compose file uses a variable reference. The supplied value goes into the environment input. Database initialization settings often apply only to empty storage. Changing a variable alone may leave an existing database password unchanged.
+3. For MongoDB, PostgreSQL, MariaDB or Grafana enter a new password. The generated Compose file uses a variable reference. The supplied value goes into the environment input. Database initialization settings often apply only to empty storage. Changing a variable alone may leave an existing database password unchanged.
 4. For Ollama review any optional NVIDIA GPU override, memory use and driver access. The model data lives separately from the image. Verify GPU availability on the host before deploying.
 5. Choose **Review in editor**. Inspect the base file, overrides and environment. Review the actual plan, including published ports, data paths, requested device access and permissions. Confirm only after checking how you will restore application data.
 6. Open the stack and inspect readiness and logs. Complete initial account creation where the selected app requires it. Confirm the application responds on the selected port.

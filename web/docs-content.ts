@@ -92,7 +92,7 @@ const catalog: [number, string, string, string, string?][] = [
     0,
     'installation',
     'Install Zentauri',
-    'Start the 1.2.0 Compose service or the native Linux executable and create a local administrator.',
+    'Start the 1.3.0 Compose service or the native Linux executable and create a local administrator.',
     'install localhost port setup token login',
   ],
   [
@@ -121,7 +121,7 @@ const catalog: [number, string, string, string, string?][] = [
     'containers',
     'Create a container',
     'Publish a loopback port, test a web server and understand lifecycle actions.',
-    'docker run nginx start stop pause resume restart remove ports',
+    'docker run nginx start stop pause resume restart remove ports move container transfer to stack',
   ],
   [
     1,
@@ -184,14 +184,14 @@ const catalog: [number, string, string, string, string?][] = [
     'stacks',
     'Files, revisions & rollback',
     'Merge overrides, supply .env values, inspect drift and protect service data.',
-    'compose multiple files review orphans remove roll back',
+    'compose multiple files review orphans remove roll back deployment progress background tasks',
   ],
   [
     2,
     'templates',
     'App Store templates',
-    'Configure a starter, reuse a saved draft and protect environment values.',
-    'template library nginx redis ollama',
+    'Install an app in one click, customize a template or reuse a saved draft.',
+    'template library nginx redis ollama mongodb postgres postgresql quick install one click',
   ],
   [
     2,
@@ -413,7 +413,7 @@ const catalog: [number, string, string, string, string?][] = [
   [
     7,
     'release',
-    'Version 1.2.0',
+    'Version 1.3.0',
     'Review local workflows, important limits and how to build the bundled release.',
     'release version scope build',
   ],

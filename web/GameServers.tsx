@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useRef, useEffect, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -247,8 +247,15 @@ function Builder({
   const [finished, finish] = useState(false)
   const [error, warn] = useState('')
   const [pending, failed] = useState(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const nav = useStackNavigation(
-    !finished && (busy || !!review || JSON.stringify(initial) !== JSON.stringify(draft)),
+    !finished && !(busy && review) && (busy || !!review || JSON.stringify(initial) !== JSON.stringify(draft)),
     busy,
     { message: 'Leaving this page discards your game server settings.' },
   )
@@ -318,6 +325,7 @@ function Builder({
         show({ args, plan })
       } else {
         await call('deploy.save', { ...review.args, review: review.plan.review, removeOrphans: false })
+        if (!mounted.current) return
         nav.leave()
         finish(true)
         if (edit) location.hash = '#/game-servers'
@@ -325,6 +333,7 @@ function Builder({
       }
       window.scrollTo(0, 0)
     } catch (err) {
+      if (!mounted.current) return
       warn((err as Error).message)
       if (review) {
         try {

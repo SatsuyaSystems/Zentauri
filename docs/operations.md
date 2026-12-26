@@ -71,7 +71,7 @@ docker compose stop zentauri
 docker run --rm --pull=never --network none --read-only \
   --mount "type=volume,source=$volume,target=/old,readonly" \
   --mount type=bind,source=/srv/zentauri,target=/new \
-  --entrypoint /bin/sh zentauri:1.2.0 -ec '
+  --entrypoint /bin/sh zentauri:1.3.0 -ec '
     test -z "$(ls -A /new)"
     test -s /old/access.json || test -s /old/setup-token
     test ! -L /old/games && test ! -e /old/games || exit 1
@@ -119,15 +119,15 @@ For the opt-in commands below, use an isolated Linux Docker host with a local de
 cargo test --locked --all-features api_tests::live_inventory -- --ignored --exact
 ZENTAURI_REQUIRE_LIMITS=1 ZENTAURI_RESTRICT_COMPOSE=1 ZENTAURI_REGISTRIES=docker.io \
   cargo test --locked --all-features live_stack::compose_lifecycle -- --ignored --exact
-python3 -B scripts/test_docker.py zentauri:1.2.0
-python3 -B scripts/test_external.py zentauri:1.2.0
+python3 -B scripts/test_docker.py zentauri:1.3.0
+python3 -B scripts/test_external.py zentauri:1.3.0
 ```
 
 The external workload check creates its own containers using Docker and Compose before launching a test instance. It checks assignment, restart persistence, undo, service actions and optional file import. It uses unique project and volume names. Run the tests sequentially to avoid inventory changes during measurements.
 
 Use a staging manager to validate Swarm rollouts and recovery before relying on them. Neither the tests nor the application initialize a Swarm. Validate site-specific proxy, monitoring, SSO, credentials, resilience and load requirements separately.
 
-### Extended local checks for 1.2.0
+### Extended local checks for 1.3.0
 
 Build the release executable first. The Docker tests use private temporary directories and randomly named resources. Check each test's header for prerequisites. The local tools exercise needs a locally cached `registry:2` and the Docker Buildx plugin. It pushes only to a short-lived loopback registry. The updates test contacts Docker Hub for the public Python tag. Tests for network volumes create registrations only. External messaging and cloud credentials are unnecessary.
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { playground } from './demo.ts'
-import { resourceHash, resourceRoute, health, canAct } from './resourceRoutes.ts'
+import { resourceHash, resourceRoute, health, canAct, transferDestinations } from './resourceRoutes.ts'
 import { gpuOverride } from './gpuOverride.ts'
 
 const { data } = playground('production')
@@ -43,6 +43,72 @@ test('a stack reference resolves only an existing project', () => {
   assert.equal(route(path)?.name, c.stack)
   assert.equal(route('#/stacks/view/absent'), undefined)
   assert.equal(route('#/stacks/deploy', viewer), undefined)
+})
+
+test('moving a container opens only a review form for the exact eligible source', () => {
+  const path = resourceHash({ op: 'deploy.move', container: standalone })!
+  assert.equal(path, '#/containers/move/standalone')
+  assert.deepEqual(route(path + '?name=backend&confirm=standalone&review=unexpected'), {
+    op: 'deploy.move',
+    container: standalone,
+  })
+  for (const permissions of [
+    viewer,
+    { ...admin, admin: false },
+    { ...admin, global: false },
+    { ...admin, advanced: false },
+    { ...admin, gitOnly: true },
+  ]) {
+    assert.equal(route(path, permissions), undefined)
+  }
+  assert.equal(route(path + '/confirm'), undefined)
+  assert.equal(resourceRoute(path, data, admin), undefined)
+  for (const change of [
+    { protected: true },
+    { oneOff: true },
+    { state: 'paused' },
+    { swarmStack: 'swarm' },
+    { swarmService: 'worker' },
+    { name: 'zentauri-rollback-worker' },
+    { name: 'zentauri-stage-worker' },
+    { stack: 'external', service: 'web', stackEnrolled: true },
+  ]) {
+    const changed = { ...standalone, ...change }
+    assert.equal(resourceRoute(path, { ...data, containers: [changed] }, admin), undefined)
+  }
+})
+
+test('transfers support individual services in deployed editor stacks and exclude the current project', () => {
+  const project = { ...data.deployments[0], name: 'source' }
+  const source = { ...standalone, stack: project.name, service: 'worker' }
+  const path = resourceHash({ op: 'deploy.move', container: source })!
+  const stacks = {
+    ...data,
+    containers: [source],
+    deployments: [
+      project,
+      { ...project, name: 'destination' },
+      { ...project, name: 'imported', imported: true },
+      { ...project, name: 'git', source: 'git' as const },
+      { ...project, name: 'pending', status: 'pending' },
+      { ...project, name: 'failed', status: 'failed' },
+    ],
+  }
+  assert.equal(resourceRoute(path, stacks, admin)?.container, source)
+  assert.deepEqual(
+    transferDestinations(stacks, source).map((d) => d.name),
+    ['destination'],
+  )
+  assert.deepEqual(
+    transferDestinations(stacks, standalone).map((d) => d.name),
+    ['destination', 'source'],
+  )
+  for (const d of stacks.deployments.slice(2)) {
+    const invalid = { ...stacks, deployments: [{ ...d, name: project.name }] }
+    assert.equal(resourceRoute(path, invalid, admin), undefined)
+  }
+  const replica = { ...source, id: 'replica' }
+  assert.equal(resourceRoute(path, { ...stacks, containers: [source, replica] }, admin), undefined)
 })
 test('NVIDIA overrides are scoped to one named service with read-only driver files', () => {
   assert.equal(gpuOverride('worker:\n  privileged: true'), '')

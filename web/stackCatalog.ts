@@ -1,7 +1,7 @@
 const apps = [
   {
     name: 'Nginx',
-    category:'Web',
+    category: 'Web',
     service: 'web',
     image: 'nginx:stable-alpine',
     port: 8181,
@@ -11,7 +11,7 @@ const apps = [
   },
   {
     name: 'Redis',
-    category:'Data',
+    category: 'Data',
     service: 'cache',
     image: 'redis:7-alpine',
     port: 6380,
@@ -21,7 +21,7 @@ const apps = [
   },
   {
     name: 'Ollama',
-    category:'AI',
+    category: 'AI',
     service: 'inference',
     image: 'ollama/ollama:latest',
     port: 11434,
@@ -29,11 +29,70 @@ const apps = [
     path: '/root/.ollama',
     summary: 'Local model server · persistent models and optional GPU',
   },
-  { name:'PostgreSQL',category:'Data',service:'db',image:'postgres:16-alpine',port:5432,target:5432,path:'/var/lib/postgresql/data',summary:'Relational database · persistent data and a new administrator password',secret:'POSTGRES_PASSWORD'},
-  { name:'MariaDB',category:'Data',service:'db',image:'mariadb:11',port:3306,target:3306,path:'/var/lib/mysql',summary:'SQL database · dedicated data volume and a new root password',secret:'MARIADB_ROOT_PASSWORD'},
-  { name:'Valkey',category:'Data',service:'cache',image:'valkey/valkey:8-alpine',port:6381,target:6379,path:'/data',summary:'In-memory data store · append-only persistence'},
-  { name:'Grafana',category:'Monitoring',service:'dashboard',image:'grafana/grafana:12',port:3000,target:3000,path:'/var/lib/grafana',summary:'Local dashboards · persistent settings and a new administrator password',secret:'GF_SECURITY_ADMIN_PASSWORD'},
-  { name:'Uptime Kuma',category:'Monitoring',service:'monitor',image:'louislam/uptime-kuma:1',port:3001,target:3001,path:'/app/data',summary:'Service monitoring · finish account setup at first launch'},
+  {
+    name: 'PostgreSQL',
+    category: 'Data',
+    service: 'db',
+    image: 'postgres:16-alpine',
+    port: 5432,
+    target: 5432,
+    path: '/var/lib/postgresql/data',
+    summary: 'Relational database · persistent data and a new administrator password',
+    secret: 'POSTGRES_PASSWORD',
+  },
+  {
+    name: 'MongoDB',
+    category: 'Data',
+    service: 'db',
+    image: 'mongo:8.0',
+    port: 27017,
+    target: 27017,
+    path: '/data/db',
+    summary: 'Document database · persistent data and a new root password',
+    secret: 'MONGO_INITDB_ROOT_PASSWORD',
+  },
+  {
+    name: 'MariaDB',
+    category: 'Data',
+    service: 'db',
+    image: 'mariadb:11',
+    port: 3306,
+    target: 3306,
+    path: '/var/lib/mysql',
+    summary: 'SQL database · dedicated data volume and a new root password',
+    secret: 'MARIADB_ROOT_PASSWORD',
+  },
+  {
+    name: 'Valkey',
+    category: 'Data',
+    service: 'cache',
+    image: 'valkey/valkey:8-alpine',
+    port: 6381,
+    target: 6379,
+    path: '/data',
+    summary: 'In-memory data store · append-only persistence',
+  },
+  {
+    name: 'Grafana',
+    category: 'Monitoring',
+    service: 'dashboard',
+    image: 'grafana/grafana:12.4.16',
+    port: 3000,
+    target: 3000,
+    path: '/var/lib/grafana',
+    summary: 'Local dashboards · persistent settings and a new administrator password',
+    secret: 'GF_SECURITY_ADMIN_PASSWORD',
+  },
+  {
+    name: 'Uptime Kuma',
+    category: 'Monitoring',
+    service: 'monitor',
+    image: 'louislam/uptime-kuma:1',
+    port: 3001,
+    target: 3001,
+    path: '/app/data',
+    summary: 'Service monitoring · finish account setup at first launch',
+  },
 ] as const
 export const catalog = apps
 export type BuiltIn = (typeof apps)[number]
@@ -44,7 +103,8 @@ export function generateTemplate(
   port: number,
   path: string,
   variables: { key: string; value: string }[],
-  settings?:{cpus:number;memory:number},
+  settings?: { cpus: number; memory: number },
+  install?: { volumeId: string },
 ) {
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('Choose a host port between 1 and 65535.')
@@ -66,29 +126,76 @@ export function generateTemplate(
     names.add(key)
     env.push(key + "='" + value + "'")
   }
-  if(settings && (!Number.isFinite(settings.cpus)||settings.cpus<0.01||settings.cpus>64||!Number.isInteger(settings.memory)||settings.memory<32||settings.memory>65536))
+  if (
+    settings &&
+    (!Number.isFinite(settings.cpus) ||
+      settings.cpus < 0.01 ||
+      settings.cpus > 64 ||
+      !Number.isInteger(settings.memory) ||
+      settings.memory < 32 ||
+      settings.memory > 65536)
+  )
     throw new Error('Choose a CPU limit between 0.01 and 64 and memory between 32 and 65536 MiB.')
-  if('secret' in app)names.add(app.secret)
+  if ('secret' in app) names.add(app.secret)
+  if (install && (path || !/^[a-f0-9]{16}$/.test(install.volumeId)))
+    throw new Error('Quick installs require a fresh Docker volume.')
   const web = app.name === 'Nginx'
-  const volume = path
+  const data = install ? 'data_' + install.volumeId : 'data'
+  const config = install && app.name === 'MongoDB' ? 'config_' + install.volumeId : ''
+  const mount: {
+    type: string
+    source: string
+    target: string
+    read_only?: boolean
+    bind?: { create_host_path: boolean }
+  } = path
     ? { type: 'bind', source: path, target: app.path, read_only: web, bind: { create_host_path: false } }
-    : { type: 'volume', source: 'data', target: app.path }
+    : { type: 'volume', source: data, target: app.path, ...(web ? { read_only: true } : {}) }
+  const mounts = web && !path && !install ? [] : [mount]
+  if (config) mounts.push({ type: 'volume', source: config, target: '/data/configdb' })
+  const cache = app.name === 'Redis' || app.name === 'Valkey' ? app.name.toLowerCase() : ''
+  let command: string[] | undefined
+  if (cache) {
+    const server = cache + '-server'
+    if (install) {
+      // Hand the password to the server through stdin, leaving it out of the
+      // command line. The official entrypoint still drops privileges.
+      const password = cache.toUpperCase() + '_PASSWORD'
+      names.add(password)
+      command = [
+        'sh',
+        '-ec',
+        'exec docker-entrypoint.sh ' +
+          server +
+          ' - <<CONFIG\nappendonly yes\nrequirepass $${' +
+          password +
+          ':?required}\nCONFIG',
+      ]
+    } else command = [server, '--appendonly', 'yes']
+  }
+  const environment = Object.fromEntries([...names].map((key) => [key, '${' + key + '?required}']))
+  if (app.name === 'MongoDB' && !names.has('MONGO_INITDB_ROOT_USERNAME'))
+    environment.MONGO_INITDB_ROOT_USERNAME = 'root'
   const service = {
     image: app.image,
     restart: 'unless-stopped',
     ports: ['127.0.0.1:' + port + ':' + app.target],
-    ...(!web || path ? { volumes: [volume] } : {}),
-    ...(app.name === 'Redis' ? { command: ['redis-server', '--appendonly', 'yes'] } : {}),
-    ...(app.name === 'Valkey' ? { command: ['valkey-server', '--appendonly', 'yes'] } : {}),
-    ...(settings ? {cpus:String(settings.cpus),mem_limit:settings.memory+'m'} : app.name !== 'Ollama' ? { cpus: '0.5', mem_limit: '512m' } : {}),
-    ...(names.size
-      ? { environment: Object.fromEntries([...names].map((key) => [key, '${' + key + '?required}'])) }
-      : {}),
+    ...(mounts.length ? { volumes: mounts } : {}),
+    ...(command ? { command } : {}),
+    ...(settings
+      ? { cpus: String(settings.cpus), mem_limit: settings.memory + 'm' }
+      : app.name !== 'Ollama'
+        ? { cpus: '0.5', mem_limit: '512m' }
+        : {}),
+    ...(names.size ? { environment } : {}),
   }
   return {
-    name: app.name.toLowerCase().replaceAll(' ','-'),
+    name: app.name.toLowerCase().replaceAll(' ', '-'),
     yaml: JSON.stringify(
-      { services: { [app.service]: service }, ...(!web && !path ? { volumes: { data: {} } } : {}) },
+      {
+        services: { [app.service]: service },
+        ...(!path && mounts.length ? { volumes: { [data]: {}, ...(config ? { [config]: {} } : {}) } } : {}),
+      },
       null,
       2,
     ),

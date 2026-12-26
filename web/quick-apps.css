@@ -1,0 +1,271 @@
+.quick-apps {
+  container: apps / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--gap);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quick-apps :is(h2, h3, p) {
+  margin: 0;
+}
+.quick-apps :is(h2, h3, .qa-title, .qa-intro, .qa-actions, .qa-meta, .qa-toolbar, .qa-progress, .qa-empty) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quick-apps :is(.qa-actions, .qa-intro, .qa-meta, .qa-toolbar, .qa-empty) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.quick-apps p {
+  color: #b0afbf;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.quick-apps button.link {
+  justify-self: start;
+  padding: 0;
+  min-height: 24px;
+}
+.quick-apps > .error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qa-intro > div {
+  display: grid;
+  gap: 5px;
+}
+.qa-toolbar > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.qa-toolbar button[aria-pressed] {
+  border-color: transparent;
+  background: none;
+  color: #b1afc2;
+  padding-inline: 12px;
+}
+.qa-toolbar button[aria-pressed]:hover {
+  background: var(--hover);
+  color: #fff;
+}
+.qa-toolbar button[aria-pressed='true'] {
+  background: #271e3e;
+  border-color: #433063;
+  color: #c2a7ff;
+}
+.qa-toolbar .search {
+  max-width: 100%;
+  min-width: 0;
+}
+.qa-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.qa-card {
+  padding: var(--panel-x);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 15px;
+}
+.qa-title > div {
+  min-width: 0;
+}
+.qa-title h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.qa-title code {
+  color: var(--muted);
+  font-size: 12px;
+}
+.qa-title .app-icon {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+  border-radius: 12px;
+  background: #1b1b22;
+}
+.qa-title .app-icon svg {
+  width: 25px;
+  height: 25px;
+}
+.qa-title .app-icon svg.lucide {
+  color: #65cee9;
+}
+.qa-card .qa-meta {
+  margin-top: auto;
+  gap: 8px;
+  color: #acaaba;
+  font-size: 12px;
+}
+.qa-meta code {
+  color: #d1cee1;
+  font-size: 12px;
+}
+.qa-meta span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qa-meta span svg {
+  color: var(--primary);
+  width: 14px;
+  height: 14px;
+}
+.qa-card .qa-warning {
+  color: #ffcb86;
+}
+.qa-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.qa-actions button {
+  flex: 1;
+}
+.qa-custom .qa-actions button {
+  flex: 0 1 auto;
+  padding-inline: 22px;
+}
+.qa-result,
+.qa-custom {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  width: 100%;
+  max-width: 790px;
+}
+.qa-custom,
+.qa-summary,
+.qa-progress,
+.qa-empty {
+  padding: var(--panel-x);
+}
+.qa-access {
+  display: grid;
+  gap: 9px;
+}
+.qa-access h3 {
+  font-size: 14px;
+}
+.qa-access h3 svg,
+.qa-progress svg {
+  color: var(--primary);
+}
+.qa-access > code {
+  color: #cbb6ff;
+}
+.qa-progress {
+  gap: 16px;
+}
+.qa-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.qa-summary h2 svg {
+  color: var(--green);
+}
+.qa-summary dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.qa-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 24%) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--hair);
+  padding-block: 10px;
+}
+.qa-summary :is(dt, dd) {
+  margin: 0;
+  min-height: 0;
+  font-size: 13px;
+  min-width: 0;
+}
+.qa-summary dd,
+.qa-password > div:first-of-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qa-summary code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+}
+.qa-password {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #101015;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+}
+.qa-password strong {
+  font-size: 13px;
+}
+.qa-password code {
+  flex: 1;
+  user-select: all;
+  line-height: 1.5;
+  color: #ddcfff;
+}
+.qa-password button {
+  padding-inline: 10px;
+}
+@container apps (width < 980px) {
+  .qa-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+  }
+}
+@container apps (width < 650px) {
+  .qa-grid,
+  .qa-custom .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .qa-toolbar,
+  .qa-toolbar .search,
+  .qa-toolbar .search input {
+    width: 100%;
+  }
+  .qa-toolbar button[aria-pressed] {
+    padding-inline: 9px;
+  }
+  .qa-card,
+  .qa-custom,
+  .qa-summary {
+    padding: 16px;
+  }
+  .qa-summary dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .qa-password > div:first-of-type {
+    flex-wrap: wrap;
+  }
+  .qa-password code {
+    flex-basis: 100%;
+  }
+}
+@container apps (width < 360px) {
+  .qa-actions > button,
+  .qa-custom .qa-actions > button {
+    flex-basis: 100%;
+  }
+}

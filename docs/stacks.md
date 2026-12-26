@@ -31,7 +31,7 @@ For an existing project, read `currentRevision` from `deploy.details`. Send `dep
 
 ## Share a template
 
-Open **Stacks → App Store** and search by name. The [built-in apps](stack-v1.md#launch-an-app-from-the-app-store) include Nginx, Redis, Ollama, Valkey, PostgreSQL, MariaDB, Grafana and Uptime Kuma. Their forms accept loopback ports, existing host directories and optional environment variables. Ollama can add an NVIDIA GPU override on supported hosts. Review the generated Compose definition and any driver mounts in **Configuration**. Check host access, variable substitutions, resource limits and image tags before confirming the deployment.
+For a quick installation, use [Tools → App Store](stack-v1.md#install-an-app-in-one-click). For the full editor, open **Stacks → App Store** and search by name. The [built-in apps](stack-v1.md#launch-an-app-from-the-app-store) include Nginx, Redis, Ollama, Valkey, MongoDB, PostgreSQL, MariaDB, Grafana and Uptime Kuma. Their forms accept loopback ports, existing host directories and optional environment variables. Ollama can add an NVIDIA GPU override on supported hosts. Review the generated Compose definition and any driver mounts in **Configuration**. Check host access, variable substitutions, resource limits and image tags before confirming the deployment.
 
 To create your own template, open a managed stack or prepare a draft. Choose **App Store → Saved templates → Save draft as template**, give the draft a lowercase template ID and optional description, then select **Save template**. Nothing deploys when a template is saved. The shared library holds up to 100 templates across all environments on this server. Editor templates store the base file and overrides. Git templates store a repository, reference and ordered paths without credentials, local inputs or polling settings. Environment files are excluded, but inline YAML values are retained. Placeholder variables can remain unresolved until deployment.
 
@@ -48,3 +48,13 @@ For local JSON files and external sources, follow [Import an external catalog](s
 ## Verify the installation
 
 With a native binary, Git, OpenSSL, Docker Compose and a cached `node:24-bookworm-slim` image, run `python3 -B scripts/test_stacks.py target/debug/zentauri` on a test host. It uses a temporary administrator, a loopback Git server and uniquely labeled Docker resources. It checks persistence, multiple files, interpolation, stale edits, late and protected members, orphan preservation, readiness, rollback, private data handling, display names and independent duplicate volumes, then removes the test resources.
+
+## Follow a deployment while using other pages
+
+After confirming a deployment, open another Zentauri page in the same tab. A progress banner shows the project, elapsed time and latest reported action. The steps depend on the operation. For example, a deployment may check the Compose inputs, fetch Git sources, download images, start containers and save a revision. A move checks the replacement before retiring the original. Fast steps can finish between two progress updates.
+
+Select **Tasks** to inspect activity in **Operations → Task Manager**. Hiding the banner leaves the job running. When the deployment finishes, inspect the destination stack and service logs. A completed Compose command can leave an application still initializing. If the operation fails, check the project status and audit log before retrying.
+
+Live progress is scoped to the current account, Docker context and browser tab. Changing pages keeps the task visible. Reloading the browser clears this tab's task history. A deployment already submitted to the server can continue after a disconnect. An unsaved draft or a review awaiting approval still requires your decision.
+
+For service migration, see [Move a container to a stack](external.md#move-a-container-to-a-stack).

@@ -4,6 +4,7 @@
 use crate::{access, engine, policy::Policy};
 mod advanced;
 mod settings;
+pub(crate) mod stack_transfer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

@@ -1,8 +1,12 @@
 # Release verification
 
+## 1.3.0
+
+The [release results](testing.md#130-release-results) describe the App Store, deployment progress, container transfers and recovery checks. The [platform matrix](testing.md#multiple-hosts-and-other-platforms) identifies features without live multi-host verification.
+
 ## 1.2.0
 
-See the [current release results](testing.md#120-release-results) for the game server, storage and recovery checks, and the [platform matrix](testing.md) for environments that still require live testing.
+See the [1.2.0 release results](testing.md#120-release-results) for the game server, storage and recovery checks.
 
 ## 1.1.0
 

@@ -7,10 +7,15 @@ Manage Docker containers, Compose stacks and game servers from a self-hosted web
 ## What you can do
 
 - Inspect existing Docker workloads, stream logs, open a console, attach to a process and manage images, networks and volumes.
+- Follow deployments across pages and review the current phase and elapsed time in **Operations → Task Manager**.
 - Track [external containers and stacks](docs/external.md) without recreating them. Review a Compose change before deploying it.
+- [Install common apps](docs/stack-v1.md#install-an-app-in-one-click) in one click, including MongoDB, PostgreSQL and Nginx.
+- [Move a container](docs/external.md#move-a-container-to-a-stack) into a managed Compose stack or transfer it between eligible stacks.
 - Create [game servers](#host-a-game) from seven presets. Browse game files and schedule backups for each persistent world.
 - Manage access for users and teams, inspect changes in the audit log and apply deployment policies.
 - Open **Help & docs** in the sidebar for the searchable offline manual.
+
+![Choose an app, review its local port and install it from the Zentauri App Store](docs/screenshots/app-store.png)
 
 ## Tested scope
 
@@ -49,13 +54,13 @@ docker compose up --no-build -d --wait
 docker compose exec -T zentauri cat /data/setup-token
 ```
 
-Skip the build if the tested `zentauri:1.2.0` image is already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The container's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
+Skip the build if the tested `zentauri:1.3.0` image is already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The container's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
 
 **Access to the Docker socket grants extensive control of the host.** Use a dedicated machine or a trusted administrative network. Keep the listener private, terminate HTTPS at a trusted reverse proxy for remote access, preserve the original Host and Origin headers, and set `ZENTAURI_SECURE_COOKIE=1` under HTTPS. Never expose the Docker daemon on an unauthenticated TCP port. Use trusted administrators, reviewed repositories and separate engines for workloads that require isolation. Follow the [Docker daemon security guidance](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
 
 For a dedicated HTTPS gateway and an optional OIDC sign-in page, follow the [HTTPS deployment guide](docs/https.md). The overlays require site-specific certificates and credentials. [Provider profiles](docs/providers.md) cover Keycloak, Microsoft Entra ID and Okta.
 
-## Local tools in 1.2.0
+## Local tools in 1.3.0
 
 Start with [daily operations](docs/local-v1.md) for diagnostic workflows, ID-based history, port checks, notifications and automatic updates. Configure [Docker tools](docs/docker-v1.md), [stack sources](docs/stack-v1.md) and [access rules](docs/access-v1.md) separately.
 
@@ -65,6 +70,7 @@ See the [local Docker guide](docs/local-tools.md) for the terminal, merged logs,
 
 | Task | Where to start |
 | --- | --- |
+| Install an app with its own persistent storage | [Tools → App Store](http://127.0.0.1:7878/#/app-store) |
 | Create a game server, manage files or restore a world | [Tools → Game servers](http://127.0.0.1:7878/#/game-servers) |
 | Pull a public image or connect an account | [Registries](http://127.0.0.1:7878/#/registries) |
 | Edit, duplicate, rename or update an individual container | [Containers → Edit or duplicate](docs/workloads.md) |
