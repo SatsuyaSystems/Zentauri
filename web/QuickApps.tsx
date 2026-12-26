@@ -37,6 +37,7 @@ import {
   type Installed,
   type QuickSettings,
 } from './quickInstall'
+import { InstalledApps, AppRemoval, type Installation } from './AppRemoval'
 import './stack-pages.css'
 import './quick-apps.css'
 
@@ -218,6 +219,8 @@ function EditorLink() {
 
 type Choice = { app: BuiltIn; settings: QuickSettings }
 export default function QuickApps({ call, data, session, connected, refresh, editStack }: Props) {
+  const [target, select] = useState<Installation & { id: string }>()
+  const [removed, report] = useState('')
   const [search, filter] = useState('')
   const [category, choose] = useState('All')
   const [custom, setCustom] = useState<Choice>()
@@ -246,6 +249,7 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
         .includes(search.trim().toLowerCase()),
   )
   function reset(next?: Choice) {
+    report('')
     setCustom(next)
     finish(undefined)
     setPending('')
@@ -343,6 +347,17 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
       </label>
     )
   }
+  if (target)
+    return (
+      <AppRemoval
+        {...{ target, data, call, refresh, blocked }}
+        close={(name) => {
+          select(undefined)
+          report(name || '')
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
   return (
     <div className="quick-apps">
       {busy ? (
@@ -520,6 +535,18 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
             </>
           ) : (
             <>
+              {removed && (
+                <div className="notice" role="status">
+                  Removed {removed} and its app data.
+                </div>
+              )}
+              <InstalledApps
+                {...{ call, data, blocked }}
+                select={(t) => {
+                  select(t)
+                  window.scrollTo(0, 0)
+                }}
+              />
               <div className="qa-intro">
                 <div>
                   <h2>One-click install</h2>

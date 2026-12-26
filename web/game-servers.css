@@ -666,3 +666,34 @@
     grid-column: 2;
   }
 }
+
+.gm-purge {
+  align-items: start;
+}
+.gm-purge .gm-erase {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.55;
+}
+.gm-purge .gm-erase input {
+  flex: none;
+  margin-top: 3px;
+}
+.gm-purge label strong {
+  user-select: all;
+}
+@container games (width < 380px) {
+  .gm-tabs {
+    gap: 4px;
+  }
+  .gm-tabs a {
+    font-size: 11px;
+  }
+}
+
+.gm-purge .gm-download {
+  display: inline;
+  padding: 0;
+  text-decoration: underline;
+}

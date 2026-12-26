@@ -1,0 +1,192 @@
+.agent-setup {
+  container: agent / inline-size;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-setup > a {
+  justify-self: start;
+}
+.agent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 30%);
+  align-items: start;
+  gap: var(--gap);
+}
+.agent-layout > *,
+.agent-layout .col {
+  min-width: 0;
+}
+.agent-setup :is(h2, h3, p) {
+  margin: 0;
+}
+.agent-setup :is(h2, h3),
+.agent-actions,
+.agent-bar,
+.agent-steps,
+.agent-steps div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.agent-bar {
+  justify-content: space-between;
+}
+.agent-bar small {
+  display: block;
+  margin-top: 5px;
+}
+.agent-actions {
+  justify-content: flex-end;
+}
+.agent-setup :is(h2, h3) svg {
+  color: #b995ff;
+}
+.agent-setup :is(p, small) {
+  font-size: 13px;
+  color: #afadc1;
+  line-height: 1.6;
+}
+.agent-layout aside {
+  gap: 16px;
+}
+.agent-layout aside a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.agent-steps {
+  padding: 14px 0;
+  border-block: 1px solid var(--hair);
+  gap: 20px;
+  font-size: 13px;
+  color: #a6a4b9;
+}
+.agent-steps span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+}
+.agent-steps .on {
+  color: #ece5ff;
+}
+.agent-steps .on span {
+  background: #9359ff29;
+  color: #c5a0ff;
+  border-color: #9567ec66;
+}
+.agent-fields,
+.agent-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(128px, 1fr);
+  gap: 14px;
+}
+.agent-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.agent-meta > div,
+.agent-id {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.agent-setup :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.agent-command,
+.agent-setup pre {
+  background: #0b0b10;
+  border: 1px solid var(--hair);
+  border-radius: 11px;
+  min-width: 0;
+}
+.agent-command .agent-bar {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hair);
+}
+.agent-setup pre {
+  color: #d7cceb;
+  padding: 14px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  margin: 0;
+  font:
+    12px/1.65 ui-monospace,
+    monospace;
+  user-select: all;
+}
+.agent-command pre {
+  border: 0;
+}
+.agent-setup details p {
+  margin-block: 12px;
+}
+.agent-verify {
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+.agent-verify textarea {
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.agent-endpoint {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+@container agent (max-width:820px) {
+  .agent-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-steps {
+    gap: 12px;
+  }
+}
+@container agent (max-width:480px) {
+  .agent-fields,
+  .agent-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-steps div {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .agent-actions > button {
+    width: 100%;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+}
+
+.environment-heading,
+.environment-heading > .row {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .environment-heading button[aria-label='Discover contexts'] {
+    width: 36px;
+    padding: 0;
+  }
+  .environment-heading button[aria-label='Discover contexts'] span {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .fleet-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fleet-values > :last-child {
+    grid-column: 1 / -1;
+  }
+}

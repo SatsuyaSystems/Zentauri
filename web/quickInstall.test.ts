@@ -31,6 +31,7 @@ test('quick install uses shared images, persistent isolated storage and loopback
     const settings = quickDefaults(app, blank)
     const { request, result } = prepareInstall(app, settings, blank)
     const compose = JSON.parse(request.yaml)
+    assert.equal(compose['x-zentauri-app'], app.name)
     const service = compose.services[app.service]
     assert.equal(request.createOnly, true)
     assert.equal(request.expectedRevision, '')

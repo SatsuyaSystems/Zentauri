@@ -15,9 +15,17 @@ import {
 import type { Call, Open } from './Resources'
 import { ago, formatDate, now, type Container, type Snapshot } from './model'
 import { AppIcon, Empty, IconButton, SearchBox, Select, Status } from './ui'
+import { ControllerUpdate } from './ControllerUpdate'
 import './updates.css'
 
-type Props = { data: Snapshot; call: Call; open: Open; demo: boolean; advanced?: boolean }
+type Props = {
+  data: Snapshot
+  call: Call
+  open: Open
+  demo: boolean
+  advanced?: boolean
+  controller?: boolean
+}
 type Check = {
   time: number
   error: string | null
@@ -80,7 +88,7 @@ function examples(tags: string[], prior: Settings): Settings {
   return { ...prior, checks }
 }
 
-export function Updates({ data, call, open, demo, advanced }: Props) {
+export function Updates({ data, call, open, demo, advanced, controller }: Props) {
   const [results, set] = useState<Settings>(initial)
   const [ready, loaded] = useState(demo)
   const [busy, work] = useState(false)
@@ -191,6 +199,7 @@ export function Updates({ data, call, open, demo, advanced }: Props) {
 
   return (
     <div className="col update-center">
+      {controller && <ControllerUpdate call={call} />}
       {demo && (
         <p className="notice">
           Demo checks are simulated. Connect Docker to schedule registry comparisons and update containers.

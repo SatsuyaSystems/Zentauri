@@ -32,3 +32,5 @@ __pycache__/
 installation.key
 setup-token
 .DS_Store
+
+/agent/target/

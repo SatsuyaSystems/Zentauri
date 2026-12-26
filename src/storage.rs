@@ -1,6 +1,8 @@
 //! Global-administrator volume and game data operations for Docker Standalone.
+pub(crate) mod apps;
 mod archive;
-mod game;
+pub(crate) mod game;
+mod purge;
 mod volume;
 
 pub(crate) use game::valid_folder as valid_game_folder;
@@ -18,6 +20,11 @@ type Result<T> = std::result::Result<T, String>;
 const SCHEDULES: &str = "storage.json";
 static LOCK: Mutex<()> = Mutex::const_new(());
 const BUSY: &str = "Another storage operation is running. Please retry shortly.";
+
+// A confirmed purge can outlive its HTTP connection.
+pub(crate) async fn drain() {
+    drop(LOCK.lock().await);
+}
 
 fn now() -> i64 {
     jiff::Timestamp::now().as_second()

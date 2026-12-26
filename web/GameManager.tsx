@@ -16,6 +16,7 @@ import {
   Settings2,
   Square,
   Terminal,
+  Trash2,
 } from 'lucide-react'
 import { bytes, formatDate, originOf, type Args, type Container } from './model'
 import { canAct, resourceHash } from './resourceRoutes'
@@ -23,6 +24,7 @@ import { CopyText, Loading } from './ui'
 import { deferStackNavigation } from './stackNavigation'
 import { GameArt } from './GameArt'
 import { gameBinding, games, type Game } from './gameServers'
+import { GameRemoval } from './GameRemoval'
 import { GameFiles } from './GameFiles'
 import { GameBackups } from './GameBackups'
 import type { GameProps } from './GameServers'
@@ -33,6 +35,7 @@ type Props = GameProps & {
   c: Container
   game: Game
   view?: string
+  remove: (key: string, review: string, name: string) => void
   renderEdit: (edit: EditGame) => ReactNode
 }
 const tabs = [
@@ -40,6 +43,7 @@ const tabs = [
   ['settings', 'Settings', Settings2],
   ['files', 'Files', FolderOpen],
   ['backups', 'Backups', Archive],
+  ['remove', 'Remove', Trash2],
 ] as const
 
 export function GameManager(props: Props) {
@@ -307,6 +311,22 @@ export function GameManager(props: Props) {
             </section>
           </div>
         </>
+      ) : tab === 'remove' ? (
+        <GameRemoval
+          key={[status?.key, c.state, busy].join(':')}
+          base={base}
+          call={bound}
+          blocked={
+            !connected || session.maintenance || session.gitOnly || session.changeControl || c.protected
+              ? 'Removal is unavailable for this server or environment.'
+              : busy || running
+                ? 'Stop the server above before reviewing removal.'
+                : !status?.writable
+                  ? 'A verified, writable game data mount is required.'
+                  : ''
+          }
+          remove={(review, name) => status && props.remove(status.key, review, name)}
+        />
       ) : tab === 'settings' ? (
         <Settings key={epoch} {...props} status={status} error={error} />
       ) : status ? (

@@ -1,8 +1,10 @@
 mod access;
+mod agent_link;
 #[cfg(test)]
 mod api_tests;
 mod config_backup;
 mod console;
+mod controller_update;
 mod deploy;
 mod directory;
 mod engine;
@@ -19,6 +21,7 @@ mod monitor;
 mod omni;
 mod policy;
 mod progress;
+mod recovery;
 mod sso;
 mod storage;
 mod studio;
@@ -715,6 +718,18 @@ fn allowed(profile: &Value, r: &Request, git_only: bool) -> bool {
     if matches!(r.op.as_str(), "account.settings" | "account.oauth") {
         return profile["admin"] == true;
     }
+    if r.op.starts_with("controller.") {
+        return profile["admin"] == true
+            && !git_only
+            && r.context == "default"
+            && controller_update::known(&r.op);
+    }
+    if r.op.starts_with("agent.") {
+        return profile["admin"] == true && !git_only && agent_link::known(&r.op);
+    }
+    if r.op.starts_with("recovery.") {
+        return profile["admin"] == true && !git_only && recovery::known(&r.op);
+    }
     if r.op.starts_with("home.") {
         return profile["admin"] == true && home::known(&r.op);
     }
@@ -981,6 +996,25 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
         if op != "storage.status" && flag("ZENTAURI_RESTRICT_COMPOSE")? {
             return Err("Volume operations are disabled by server policy.".into());
         }
+        if matches!(
+            op.as_str(),
+            "storage.gamePurgePreview" | "storage.gamePurge"
+        ) {
+            if !global || !app.unrestricted() || !engine::valid_name(context) {
+                return Err("Game server removal is disabled by server policy.".into());
+            }
+            return storage::game::remove_server(app, context, args, op == "storage.gamePurge")
+                .await;
+        }
+        if matches!(
+            op.as_str(),
+            "storage.appList" | "storage.appPurgePreview" | "storage.appPurge"
+        ) {
+            if !global || !app.unrestricted() || !engine::valid_name(context) {
+                return Err("App removal is disabled by server policy.".into());
+            }
+            return storage::apps::action(app, context, op, args).await;
+        }
         return storage::action(context, op, args, app.root()).await;
     }
     if kind == "enrollment" {
@@ -1181,7 +1215,10 @@ async fn action(
     if !trusted(&headers) {
         return denied();
     }
-    if (r.op.starts_with("studio.") || r.op.starts_with("home."))
+    if (r.op.starts_with("studio.")
+        || r.op.starts_with("home.")
+        || r.op.starts_with("agent.")
+        || r.op.starts_with("controller."))
         && (headers.contains_key(header::AUTHORIZATION) || token(&headers).is_empty())
     {
         return denied();
@@ -1205,24 +1242,25 @@ async fn action(
     };
     // Home access is a host setting. Never copy client-provided network
     // names, credentials or Docker context strings into action receipts.
-    let target = if home::known(&r.op) {
-        ""
-    } else if r.op.starts_with("storage.game") {
-        r.args["container"]
-            .as_str()
-            .filter(|id| engine::full_id(id))
-            .unwrap_or_default()
-    } else if (r.op.starts_with("workload.") && r.args["id"].is_string())
-        || (r.op.starts_with("container.") && r.op != "container.create")
-        || matches!(
-            r.op.as_str(),
-            "enrollment.addContainer" | "enrollment.removeContainer"
-        )
-    {
-        field(&r.args, "id")
-    } else {
-        field(&r.args, "name")
-    };
+    let target =
+        if home::known(&r.op) || agent_link::known(&r.op) || controller_update::known(&r.op) {
+            ""
+        } else if r.op.starts_with("storage.game") || r.op.starts_with("storage.appPurge") {
+            r.args["container"]
+                .as_str()
+                .filter(|id| engine::full_id(id))
+                .unwrap_or_default()
+        } else if (r.op.starts_with("workload.") && r.args["id"].is_string())
+            || (r.op.starts_with("container.") && r.op != "container.create")
+            || matches!(
+                r.op.as_str(),
+                "enrollment.addContainer" | "enrollment.removeContainer"
+            )
+        {
+            field(&r.args, "id")
+        } else {
+            field(&r.args, "name")
+        };
     let kube_context;
     let ctx = if r.op == "governance.repair" {
         field(&r.args, "context")
@@ -1240,16 +1278,28 @@ async fn action(
         &r.context
     } else if matches!(
         r.op.split('.').next(),
-        Some("user" | "team" | "group" | "audit" | "registry" | "governance" | "omni" | "home")
+        Some(
+            "user"
+                | "team"
+                | "group"
+                | "audit"
+                | "registry"
+                | "governance"
+                | "omni"
+                | "home"
+                | "agent"
+        )
     ) {
         ""
     } else {
         &r.context
     };
-    if (r.op.starts_with("account.")
-        && (headers.contains_key(header::AUTHORIZATION)
-            || token(&headers).is_empty()
-            || (r.op == "account.password" && token(&headers).starts_with("sso_"))))
+    if (recovery::known(&r.op)
+        && (headers.contains_key(header::AUTHORIZATION) || token(&headers).is_empty()))
+        || (r.op.starts_with("account.")
+            && (headers.contains_key(header::AUTHORIZATION)
+                || token(&headers).is_empty()
+                || (r.op == "account.password" && token(&headers).starts_with("sso_"))))
         || (matches!(
             r.op.as_str(),
             "deploy.credentials"
@@ -1257,6 +1307,11 @@ async fn action(
                 | "deploy.credentialRemove"
                 | "audit.clear"
                 | "activity.clear"
+                | "storage.appList"
+                | "storage.appPurge"
+                | "storage.appPurgePreview"
+                | "storage.gamePurge"
+                | "storage.gamePurgePreview"
                 | "registry.profileSave"
                 | "registry.profileRemove"
         ) && (headers.contains_key(header::AUTHORIZATION) || token(&headers).is_empty()))
@@ -1265,7 +1320,7 @@ async fn action(
         || !allowed(&user, &r, app.git_only)
         || !app.registry_permitted(&user, &r).await
     {
-        if !matches!(r.op.as_str(), "home.status" | "home.scan") {
+        if !matches!(r.op.as_str(), "home.status" | "home.scan" | "agent.list") {
             app.log(actor, &r.op, ctx, target, false, &ip).await;
         }
         return denied();
@@ -1340,6 +1395,12 @@ async fn action(
             "Maintenance mode is active. Changes are disabled.",
         );
     }
+    if recovery::known(&r.op) {
+        return match recovery::run(app, r, actor.to_owned(), ip).await {
+            Ok(v) => Json(v).into_response(),
+            Err(e) => fail(StatusCode::BAD_REQUEST, &e),
+        };
+    }
     if matches!(r.op.as_str(), "home.save" | "home.renew") {
         return match home::commit(app, r, actor.to_owned(), ip).await {
             Ok(Ok(value)) => Json(value).into_response(),
@@ -1347,6 +1408,51 @@ async fn action(
             Err(_) => fail(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Home access update interrupted. Refresh the status before trying again.",
+            ),
+        };
+    }
+    if agent_link::known(&r.op) || controller_update::known(&r.op) {
+        let task = tokio::spawn(async move {
+            let result = if controller_update::known(&r.op) {
+                controller_update::action(&app, &r.op, &r.args).await
+            } else {
+                agent_link::action(&app, &r.op, &r.args).await
+            };
+            if !matches!(r.op.as_str(), "agent.list" | "controller.status") {
+                app.log(field(&user, "name"), &r.op, "", "", result.is_ok(), &ip)
+                    .await;
+            }
+            result
+        });
+        return match task.await {
+            Ok(Ok(value)) => Json(value).into_response(),
+            Ok(Err(message)) => fail(StatusCode::BAD_REQUEST, &message),
+            Err(_) => fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Operation interrupted. Refresh to check the status.",
+            ),
+        };
+    }
+    if matches!(r.op.as_str(), "storage.gamePurge" | "storage.appPurge") {
+        let task = tokio::spawn(async move {
+            let result = run_action(&app, &r, &user).await;
+            app.log(
+                field(&user, "name"),
+                &r.op,
+                &r.context,
+                field(&r.args, "container"),
+                result.is_ok(),
+                &ip,
+            )
+            .await;
+            result
+        });
+        return match task.await {
+            Ok(Ok(value)) => Json(value).into_response(),
+            Ok(Err(message)) => fail(StatusCode::BAD_REQUEST, &message),
+            Err(_) => fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Removal interrupted. Verify the server, data and backups.",
             ),
         };
     }
@@ -1435,7 +1541,10 @@ async fn action(
                 | "deploy.templates"
                 | "deploy.template"
                 | "storage.status"
+                | "storage.appList"
+                | "storage.appPurgePreview"
                 | "storage.gameStatus"
+                | "storage.gamePurgePreview"
                 | "user.list"
                 | "audit.list"
                 | "swarm.list"
@@ -1592,7 +1701,7 @@ async fn main() -> Result<(), String> {
             );
         }
     });
-    tokio::spawn(home::sync("startup"));
+    let startup = tokio::spawn(home::sync("startup"));
     let service = axum::serve(
         listener,
         router(app).into_make_service_with_connect_info::<SocketAddr>(),
@@ -1604,15 +1713,22 @@ async fn main() -> Result<(), String> {
     });
     let serving = service.into_future();
     tokio::pin!(serving);
-    tokio::select! {
-        outcome=&mut serving=>outcome.map_err(|e|e.to_string())?,
-        outcome=&mut background=>{
-            outcome.map_err(|e|e.to_string())?;
-            return serving.await.map_err(|e|e.to_string());
-        }
-    }
+    // Background jobs can finish before the HTTP server drains. Both paths
+    // must finish cleanup, including a startup still reconciling home access.
+    let (result, jobs) = tokio::select! {
+        outcome=&mut serving => (outcome, None),
+        outcome=&mut background => (serving.await, Some(outcome)),
+    };
+    recovery::drain().await;
+    storage::drain().await;
+    let _ = startup.await;
     home::sync("shutdown").await;
-    background.await.map_err(|e| e.to_string())
+    result.map_err(|e| e.to_string())?;
+    match jobs {
+        Some(outcome) => outcome,
+        None => background.await,
+    }
+    .map_err(|e| e.to_string())
 }
 
 async fn shutdown_signal() {

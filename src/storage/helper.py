@@ -30,23 +30,34 @@ def parts(path):
     return names
 
 
-def check_bind(source):
+def check_bind(source, app=False):
     # Docker resolves host symlinks when creating a bind. Check the actual
     # filesystem root before touching any data, including for a stopped game.
     # A separate disk may omit the mount prefix (e.g. /mnt/ssd/world -> /world).
     with open("/proc/self/mountinfo", encoding="utf-8", errors="surrogateescape") as mounts:
-        roots = [row[3].replace("\\040", " ") for row in map(str.split, mounts)
-                 if row[4] == "/volume"]
+        points = [(row[4], row[3].replace("\\040", " ")) for row in map(str.split, mounts)
+                  if row[4] in ("/volume", "/game-parent")]
+    roots = [value for path, value in points if path == "/volume"]
     check(len(roots) == 1 and roots[0] != "/" and
           (source.endswith(roots[0]) or roots[0].endswith(source)),
           "The host folder must be a dedicated directory without symlinks.")
+    if app:
+        # A separate filesystem omits its mount prefix. Verify the actual
+        # parent and leaf as well as the descriptor identity in purge_folder.
+        root = roots[0]
+        check(root.count("/") >= 2 and
+              len(points) == 2 and root.rsplit("/", 1)[0] == dict(points).get("/game-parent") and
+              root.rsplit("/", 1)[1] == source.rsplit("/", 1)[1],
+              "Cannot verify the app directory.")
     parts = roots[0].split("/")[1:]
     check(parts[0] not in ("bin", "boot", "dev", "etc", "lib", "lib64", "proc", "root",
                            "run", "sbin", "sys", "usr") and
           parts[:2] not in (["srv", "zentauri-private"], ["srv", "zentauri-backups"]) and
           (parts[:2] != ["var", "lib"] or
            (len(parts) > 2 and parts[2] not in ("docker", "containerd", "kubelet", "zentauri"))) and
-          (parts[:2] != ["srv", "zentauri"] or len(parts) == 4 and parts[2] == "games"),
+          (parts[:2] != ["srv", "zentauri"] or
+           (not app and len(parts) == 4 and parts[2] == "games") or
+           (app and len(parts) == 5 and parts[2] == "apps" and parts[4] in ("data", "config"))),
           "Protected host directory.")
 
 
@@ -540,14 +551,46 @@ def replace_world(size, checksum):
             apply_root(root, previous)
 
 
+def purge_folder(source, apply):
+    # Both mounts are non-recursive. Never walk through the parent mount,
+    # even if a game has created links pointing at another world.
+    import shutil
+    check(GAME and shutil.rmtree.avoids_symlink_attacks, "Unsafe removal environment.")
+    name = parts(source[1:])[-1]
+    root = directory([])
+    parent = os.open("/game-parent", DIR)
+    current = os.fstat(root)
+
+    def verify():
+        entry = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        check(stat.S_ISDIR(entry.st_mode) and os.path.samestat(current, entry),
+              "The host folder changed or is a mount point.")
+
+    verify()
+    identity = revision(current)
+    if not apply:
+        print(identity)
+        return
+    check(sys.stdin.read() == identity, "Game data changed.")
+    for item in os.listdir(root):
+        if stat.S_ISDIR(os.stat(item, dir_fd=root, follow_symlinks=False).st_mode):
+            shutil.rmtree(item, dir_fd=root)
+        else:
+            os.unlink(item, dir_fd=root)
+    verify()
+    os.rmdir(name, dir_fd=parent)
+
+
 op = sys.argv[1]
-signal.alarm(570 if op in ("backup", "restore") else 45)
+signal.alarm(570 if op in ("backup", "restore", "purgeGame", "purgeApp") else 45)
 if GAME and op == "restore":
     checksum = sys.argv.pop()
     size = int(sys.argv.pop())
 if GAME and len(sys.argv) > 3:
-    check_bind(sys.argv[3])
-if op == "backup":
+    check_bind(sys.argv[3], op in ("inspectApp", "purgeApp"))
+if op in ("inspectGame", "purgeGame", "inspectApp", "purgeApp"):
+    purge_folder(sys.argv[3], op in ("purgeGame", "purgeApp"))
+elif op == "backup":
     backup()
 elif op == "restore":
     if GAME:

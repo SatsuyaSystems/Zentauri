@@ -26,10 +26,10 @@ RUN apk add --no-cache ca-certificates curl python3 git openssh-client openldap-
 RUN apk add --no-cache nginx openssl iproute2 libqrencode-tools py3-zeroconf
 COPY ops/backend.conf ops/local.conf /etc/nginx/
 COPY ops/home/*.py /app/
-COPY scripts/backup.py scripts/config_backup.py /usr/local/lib/zentauri/
+COPY scripts/controller_update.py scripts/agent_link.py scripts/backup.py scripts/config_backup.py scripts/recovery.py scripts/recovery_data.py /usr/local/lib/zentauri/
 COPY --from=server /build/zentauri /usr/local/bin/zentauri
 ENV ZENTAURI_BIND=0.0.0.0:7878 ZENTAURI_DATA=/data DOCKER_CONFIG=/data/docker
-LABEL io.zentauri.protected="true"
+LABEL io.zentauri.protected="true" org.opencontainers.image.source="https://github.com/SatsuyaSystems/Zentauri"
 WORKDIR /app
 EXPOSE 7878
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD wget --quiet --spider http://127.0.0.1:7878/healthz || exit 1

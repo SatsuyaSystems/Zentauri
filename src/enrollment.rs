@@ -234,6 +234,28 @@ impl Enrollment {
         })
     }
 
+    pub(crate) fn forget_service(&mut self, context: &str, id: &str, stack: &str) -> Result<()> {
+        let mut next = self.records.clone();
+        let Some(scope) = next.contexts.get_mut(context) else {
+            return Ok(());
+        };
+        scope.containers.retain(|v| v != id);
+        if scope
+            .stacks
+            .get(stack)
+            .is_some_and(|ids| ids.iter().any(|v| v == id))
+        {
+            scope.stacks.remove(stack);
+        }
+        if scope.empty() {
+            next.contexts.remove(context);
+        }
+        next.validate()?;
+        access::save_json(&self.dir, FILE, &next)?;
+        self.records = next;
+        Ok(())
+    }
+
     pub fn annotate(&self, context: &str, data: &mut Value, show_previous: bool) {
         let Some(rows) = data.get_mut("containers").and_then(Value::as_array_mut) else {
             return;

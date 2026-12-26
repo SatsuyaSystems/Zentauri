@@ -11,6 +11,7 @@ mod git_inputs;
 mod image_poll;
 mod migration;
 mod prepared;
+mod single;
 use prepared::Prepared;
 mod external;
 mod files;
@@ -948,32 +949,7 @@ impl Deploy {
         let root = dir.join("deployments");
         private_dir(&root, true)?;
         let root = root.canonicalize().map_err(|_| STORAGE)?;
-        let mut projects = Vec::new();
-        for entry in fs::read_dir(&root).map_err(|_| STORAGE)? {
-            let path = entry.map_err(|_| STORAGE)?.path();
-            // Access::open holds the exclusive data directory lock. Only
-            // pre-deployment staging directories ever use this prefix.
-            if path
-                .file_name()
-                .and_then(|s| s.to_str())
-                .and_then(|s| s.strip_prefix(".draft-"))
-                .is_some_and(folder_id)
-            {
-                protect(&path, true)?;
-                fs::remove_dir_all(path).map_err(|_| STORAGE)?;
-                continue;
-            }
-            if path.extension().is_some_and(|s| s == "json") {
-                protect(&path, false)?;
-                let mut p: Project = serde_json::from_slice(&fs::read(&path).map_err(|_| STORAGE)?)
-                    .map_err(|_| STORAGE)?;
-                if path != root.join(format!("{}.json", p.key())) {
-                    return Err("Invalid deployment record.".into());
-                }
-                p.restore(&root)?;
-                projects.push(p);
-            }
-        }
+        let projects = Self::load_projects(&root, true)?;
         let store = Self {
             root,
             projects,
@@ -987,6 +963,44 @@ impl Deploy {
             migration::upgrade(&store)?;
         }
         Ok(store)
+    }
+
+    fn load_projects(root: &Path, clean_drafts: bool) -> Result<Vec<Project>> {
+        let mut projects = Vec::new();
+        for entry in fs::read_dir(root).map_err(|_| STORAGE)? {
+            let path = entry.map_err(|_| STORAGE)?.path();
+            // Access::open holds the exclusive data directory lock. Only
+            // pre-deployment staging directories ever use this prefix.
+            if clean_drafts
+                && path
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .and_then(|s| s.strip_prefix(".draft-"))
+                    .is_some_and(folder_id)
+            {
+                protect(&path, true)?;
+                fs::remove_dir_all(path).map_err(|_| STORAGE)?;
+                continue;
+            }
+            if path.extension().is_some_and(|s| s == "json") {
+                protect(&path, false)?;
+                let mut p: Project = serde_json::from_slice(&fs::read(&path).map_err(|_| STORAGE)?)
+                    .map_err(|_| STORAGE)?;
+                if path != root.join(format!("{}.json", p.key())) {
+                    return Err("Invalid deployment record.".into());
+                }
+                p.restore(root)?;
+                projects.push(p);
+            }
+        }
+        Ok(projects)
+    }
+
+    pub fn reload_after_restore(&mut self) -> Result<()> {
+        // The caller holds the deployment mutex. Invalidate pre-restore review tokens.
+        self.projects = Self::load_projects(&self.root, false)?;
+        self.review_key = *Uuid::new_v4().as_bytes();
+        Ok(())
     }
 
     pub fn list(&self, context: &str) -> Value {

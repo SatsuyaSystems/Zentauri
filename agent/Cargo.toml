@@ -1,0 +1,13 @@
+[package]
+name = "zentauri-agent"
+version = "1.6.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.22.1"
+tokio = { version = "1", features = ["rt", "net", "time", "io-util", "sync", "macros", "signal"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+
+[profile.release]
+strip = true

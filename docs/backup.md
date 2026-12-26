@@ -1,6 +1,6 @@
 # Back up and restore Zentauri
 
-For encrypted local configuration snapshots and password-protected exports, open the [Backup Center](backup-v1.md). For scheduled uploads while the server is running, see [S3 configuration backups](config-backup.md). Online archives cover a smaller set of files. Unlock a portable export before using the restore procedure below.
+For individual or combined Docker rollback and offline controller activation, see [Recovery points](backup-v1.md#create-a-recovery-point). For encrypted local configuration snapshots and password-protected exports, open the [Backup Center](backup-v1.md). For scheduled uploads while the server is running, see [S3 configuration backups](config-backup.md). Online archives cover a smaller set of files. Unlock a portable export before using the restore procedure below.
 
 Use `scripts/backup.py` for an **offline backup of an initialized Zentauri installation**. It needs Linux, Python 3.11 or newer and a local filesystem supporting `flock`, directory syncing and `renameat2(RENAME_NOREPLACE)`. No Python packages or Docker access are required for directory backups.
 
@@ -8,7 +8,7 @@ Use `scripts/backup.py` for an **offline backup of an initialized Zentauri insta
 
 ## Scope and confidentiality
 
-The archive contains accounts, password hashes, teams, environment groups, roles, runtime policies in `governance.json`, metric history, Helm release fingerprints, local audit history, deployment records, retained checkout directories and other regular files under `ZENTAURI_DATA`. The Compose installation also stores Docker configuration in this directory. The tool skips the transient setup code, lock file, installation key and top-level `trivy/`, `games/` and `game-archives/` directories, then creates a fresh lock on restore. **Save the original installation key separately.** The standard Compose service keeps it at `/srv/zentauri/installation.key`. A copy of the marker `vault.check` without its matching key prevents startup. In-memory sessions expire on restart.
+The archive contains accounts, password hashes, teams, environment groups, roles, runtime policies in `governance.json`, metric history, Helm release fingerprints, local audit history, deployment records, retained checkout directories and other regular files under `ZENTAURI_DATA`. The Compose installation also stores Docker configuration in this directory. The tool skips the transient setup code, lock file, installation key and top-level `trivy/`, `controller-updates/`, `agent/`, `apps/`, `network/`, `recovery-points/`, `games/` and `game-archives/` directories, then creates a fresh lock on restore. **Save the original installation key separately.** The standard Compose service keeps it at `/srv/zentauri/installation.key`. A copy of the marker `vault.check` without its matching key prevents startup. In-memory sessions expire on restart.
 
 **Gzip compression provides no encryption or authentication.** Use a private, encrypted backup location outside the project, authenticate copies before restoring, restrict operator access and keep a protected off-host copy. Keep encryption keys separately. Compose files, Docker registry credentials and private keys may be present. Only restore trusted snapshots. Restored Docker configuration, deployment files, accounts and webhook hashes affect future access to your hosts.
 
@@ -138,3 +138,7 @@ python3 -B scripts/test_recovery.py
 ```
 
 The script starts `target/release/zentauri` on temporary loopback ports. It creates synthetic users, teams, group permissions and audit events, checks the live backup lock, stops the server and restores an offline archive into a fresh directory. It verifies the restored state through the HTTP API, checks that old sessions and maintenance writes are rejected, then restarts normally and tests access changes. A temporary command supplies synthetic context names. No Docker engine or existing installation is used. The script removes the temporary state and archive on exit.
+
+### Retiring a game server
+
+**Game servers → Manage → Remove** permanently deletes the selected game's mounted data, matching game archives and schedules after review and name confirmation. Download any saves you need before confirming. Independent volume archives, recovery points and offline copies have their own retention. Normal stack removal continues to preserve persistent data.

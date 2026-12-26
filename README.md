@@ -2,7 +2,29 @@
 
 Manage Docker containers, Compose stacks and game servers from a self-hosted web interface. A Rust and Axum controller serves the English React interface and API and uses the Docker CLI. The Linux Compose project includes a companion for optional home network access. Embedded SQLite stores the activity timeline. Files on the host hold the rest of the application state.
 
-[Install with Docker Compose](#run-with-docker-compose) · [Test coverage](docs/testing.md) · [Operations](docs/operations.md) · [Backup and recovery](docs/backup.md)
+[Setup tutorial](docs/setup.md) · [Install from GitHub](#install-from-github) · [Build from source](#run-with-docker-compose) · [Test coverage](docs/testing.md) · [Operations](docs/operations.md) · [Backup and recovery](docs/backup.md)
+
+## Install from GitHub
+
+**Zentauri 1.7.0** runs on Linux x86-64 with Docker Engine and Compose v2. The [interactive installer](install.sh) downloads the stable controller from GHCR. Start in an interactive terminal on a fresh host.
+
+**Private release** · Sign in with `gh auth login`, then use `docker login ghcr.io -u YOUR_GITHUB_LOGIN` with a read-only package token. You need repository and package read access.
+
+```bash
+gh release download -R SatsuyaSystems/Zentauri -p install.sh -O - | bash
+```
+
+**When public** · Once the repository and packages are public, use the short command:
+
+```bash
+curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
+```
+
+1. Choose **Normal** for `127.0.0.1:7878` or **Custom** for the address, port, monitoring, HTTPS cookie and deployment policies.
+2. Review the plan. Confirm to pull the image and start Compose. The controller receives full access to the Docker socket.
+3. Display the setup code privately. Open [Zentauri](http://127.0.0.1:7878), choose **Connect Docker** and create your administrator.
+
+Configuration lives in `~/.config/zentauri` and persistent state in `/srv/zentauri`. The installer refuses to overwrite an existing installation. See the [complete setup tutorial](docs/setup.md) for private downloads, SSH access, settings and troubleshooting. Already installed? Use [Update Center or manual upgrades](docs/releases.md).
 
 ## What you can do
 
@@ -42,6 +64,10 @@ The code changes on each start until setup succeeds, then the server removes the
 
 For live use, the service account needs the Docker CLI, permission to access the intended Docker engines, and Compose v2 for stacks. Git deployments require Git and CA certificates. Tag checks require Buildx. Check the service account's environments with `docker context ls`. Configure remote engines as Docker contexts on the server using SSH or mutual TLS. Choose **Environments → Discover contexts** to refresh the list. Keep the mapping of context names to trusted hosts stable because access grants and deployment records use those names.
 
+## Manual download
+
+For installation without the wizard, save [compose.ghcr.yaml](compose.ghcr.yaml) as `compose.yaml` in its own directory. Follow the [download, private access and update guide](docs/releases.md). This Linux amd64 installation uses the stable GitHub Container Registry image. Global administrators can review and install releases in **Update Center**. The source checkout below stays on local builds.
+
 ## Run with Docker Compose
 
 Compose binds the Docker host's `/srv/zentauri` directory to `/data` in the container. Stop the native executable first if it occupies port 7878. **Upgrading from a named volume?** [Copy your existing data](docs/operations.md#migrate-a-named-volume) before recreating the service.
@@ -50,14 +76,14 @@ For a **fresh installation** on a rootful Linux Docker host, create the private 
 
 ```sh
 sudo mkdir -m 0700 /srv/zentauri
-docker compose build
+python3 scripts/build_release.py
 docker compose up --no-build -d --wait
 docker compose exec -T zentauri cat /data/setup-token
 ```
 
-Skip the build if the required images for `zentauri:1.4.2` are already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The controller's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
+The local release script requires Python 3.11+ and Buildx. It prepares the controller and matching agent tag without starting an agent. For a controller-only build use `docker compose build`. Skip the build if the required images for `zentauri:1.7.0` are already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The controller's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
 
-**Access to the Docker socket grants extensive control of the host.** Only the `zentauri` controller receives this socket. Fresh installs run only the controller. Saving an enabled home network creates a protected `home` container using Linux host networking. Saving **Disabled** removes it and preserves settings and certificates. Keep the controller private. Never expose the Docker daemon on an unauthenticated TCP port. Use trusted administrators, reviewed repositories and separate engines for workloads that require isolation. Follow the [Docker daemon security guidance](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
+**Access to the Docker socket grants extensive control of the host.** The controller and its temporary self-update helper use this socket. Fresh installs run only the controller. Saving an enabled home network creates a protected `home` container using Linux host networking. Saving **Disabled** removes it and preserves settings and certificates. Keep the controller private. Never expose the Docker daemon on an unauthenticated TCP port. Use trusted administrators, reviewed repositories and separate engines for workloads that require isolation. Follow the [Docker daemon security guidance](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
 
 ### Publish the dashboard on a server
 
@@ -80,7 +106,15 @@ With the default port mapping, the controller stays at `http://127.0.0.1:7878` o
 
 For a dedicated HTTPS gateway and an optional OIDC sign-in page, follow the [HTTPS deployment guide](docs/https.md). The overlays require site-specific certificates and credentials. [Provider profiles](docs/providers.md) cover Keycloak, Microsoft Entra ID and Okta.
 
-## Local tools in 1.4.2
+## Connect another Docker host
+
+Use **Environments → Add environment** to link one Docker host to this controller with mutual TLS. Build the dedicated Rust image with `python3 scripts/build_release.py --agent-only`. The agent pins the controller certificate at installation and persists its identity in `/srv/zentauri/agent` on the target. Restrict its port to the controller. Read the [agent guide](docs/monitoring.md#connect-a-docker-host-with-zentauri-agent) before installation or replacement.
+
+## Local tools in 1.7.0
+
+**App Store → Installed apps → Remove** lists the persistent data and saved revisions that will be erased. Stop and review the exact installation before confirming. Independent backups and Docker images are retained.
+
+**Backups → Recovery points** saves selected containers, stacks, local volumes, app and game folders, bridge networks and the controller in a single point. Roll back individual resources or the entire selection. The controller activates offline. Keep the original key and home identity separately. Recovery points contain sensitive plaintext. See the [backup and recovery guide](docs/backup-v1.md) for downtime, coverage and recovery steps.
 
 The [App Store](docs/stack-v1.md#install-an-app-in-one-click) stores new app data in `/srv/zentauri/apps/<stack>/data` by default. Choose **Customize** for another host directory or an explicit Docker volume. CPU and memory are unlimited unless set or required by policy. **Stack editor** opens the selected app with your choices and a separate environment file.
 
@@ -116,6 +150,8 @@ Under **Game data**, the standard **Host folder** is `/srv/zentauri/games/<serve
 Choose **Manage** to open the server overview. **Settings** reopens compatible presets for reviewed updates. Custom projects remain editable through the stack editor. **Files** lets you browse and download while a server runs. Stop the server before editing files or restoring a backup.
 
 Use **Backups** to create, schedule, verify and download game archives. A restore replaces current game files after saving a recovery copy. Back up the entire `/srv/zentauri/game-archives/` directory, including its index, to separate storage. Configuration and installation backups exclude game worlds and game archives. See the [game server guide](web/docs-guides.md#start-a-local-minecraft-world) for storage, ports and recovery.
+
+To retire a server, open **Game servers → Manage → Remove** after shutdown. Review the dedicated folder or volume, game backups, schedules, stack revisions and default network before confirming. Independent recovery points and volume archives have separate retention.
 
 ### Manage workloads and platforms
 
@@ -159,6 +195,8 @@ A rollback restores the selected files, disables polling and revokes the webhook
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
+| `ZENTAURI_HOST_IP` | `127.0.0.1` | GHCR Compose HTTP host address |
+| `ZENTAURI_HOST_PORT` | `7878` | GHCR Compose published HTTP port |
 | `ZENTAURI_BIND` | `127.0.0.1:7878` | Controller HTTP listen address. The image already listens on all container interfaces. Set host publication in the Compose ports list. |
 | `ZENTAURI_HOME_DIR` | `/srv/zentauri/network` | Compose host directory for the home companion's network settings and private certificate authority. The default Compose file masks the network directory inside the controller. Keep its private identity out of workload mounts. |
 | `ZENTAURI_DATA` | `.zentauri` for native runs, `/data` in the image | Private directory for access records, audit history, deployment files and setup code |

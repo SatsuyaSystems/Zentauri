@@ -1,6 +1,55 @@
 # Backup Center and installation keys
 
-Open [Backups](#/backups) as a global administrator in an authenticated browser. The center protects the Zentauri configuration. Application databases, Docker volumes and host bind mounts each require their own recovery plan. A green configuration check says nothing about database consistency.
+Open [Backups](#/backups) as a global administrator using a browser session. **Recovery points** is available on the standard local Compose controller, in the default environment with unrestricted editing enabled. **Configuration** holds the separate encrypted snapshots, portable downloads and S3 uploads. In read-only or restricted installations only the configuration tools appear.
+
+## Create a recovery point
+
+1. Choose **New backup**. Give the point a name you will recognize during a failure.
+2. Select individual resources across groups, **Docker only**, or **Full backup**. Select **Zentauri** alone for the controller and its history. A stack adds its containers. Related storage and networks are included by default. Switch that option off before picking a resource to keep mounted data separate. Review each checkbox after changing groups. Removing a parent keeps the other selections.
+3. Check all protected and unsupported resources. A full backup selects every supported item in the current inventory, including standard app and game folders. It cannot cover other Docker engines or arbitrary directories on the host.
+4. Choose **Review backup**. Stop external writers and check the downtime list. The service stops affected running containers, including other consumers of selected storage. Docker may force a stop after 60 seconds. Use database-native dumps or shut down the application cleanly before important captures.
+5. Choose **Create backup**. You can navigate away. The server continues the operation and resumes stopped containers after capture. Return to Backups for progress and the result.
+6. Select **Verify** and check the signed manifest and file checksums. Copy the complete point directory to protected independent storage. Test recovery on an isolated host. Integrity checks alone cannot establish that an application starts or its data is consistent.
+
+| Selection | What comes back | What to keep separately |
+| --- | --- | --- |
+| Container | Saved image layers, writable layer, configuration, restart policy, mounts, network attachments and running or stopped state | Memory, logs, external bind sources, devices and mounted data unless selected |
+| Stack | Selected member containers and dependencies. Managed projects include stored revisions and local inputs. Existing webhook tokens stay current. | External Compose files, Git repositories, registry access and remote secrets |
+| Volume | Files, numeric ownership and ordinary permissions in a local Docker volume. Missing volumes are created. Existing volume metadata stays in place. | Plugin volumes, special driver options, extended attributes and ACLs |
+| Network | Local user-defined bridge configuration, IPAM, labels and options. Matching networks are reused. | Built-in networks, protected infrastructure, overlays and unsupported drivers |
+| App & game folders | Dedicated app data and config directories under `/srv/zentauri/apps` and game directories under `/srv/zentauri/games` | Custom paths, nested mounts, special files and external links |
+| Zentauri | Accounts, configuration, audit records, deployment inputs, metrics and SQLite timeline | Installation key, home TLS identity and settings, Docker credentials, Git checkouts, old backup libraries, service files and external credentials |
+
+Each recovery point is a private directory under `/srv/zentauri/recovery-points/<id>`. The installation key authenticates the manifest. **The files are not encrypted.** They can contain private images, passwords, environment variables and application data. Restrict host access, encrypt the disk or the off-host copy and keep the original key separately. Allow room for complete image archives, a safety point and temporary extraction. Recovery points stay until explicitly deleted. **Delete** removes the selected point after confirmation. It leaves live resources and staged controller copies in place.
+
+## Roll back selected resources
+
+1. Choose **Restore** on the desired point. Select a volume, a container, a group of resources or **Select everything**. To keep current storage when reverting a container, disable the related-storage option before selecting it. Missing dependencies must be restored too.
+2. Review the exact list. Unselected resources stay in place. A shared volume rollback affects every application using its contents. A changed bridge requires including all attached containers. An unchanged bridge is reused. Review external references, container names and port assignments before proceeding.
+3. Choose **Review rollback**, type `RESTORE` and confirm. Zentauri verifies the saved files and checks the approved resource identities again. Existing selected Docker resources are captured as a **Before rollback** point before replacement. Unchanged names can refer to a different workload. Confirm ownership on the host.
+4. Check container health, storage permissions, internal DNS, service credentials and applications. Recreated containers have new IDs. Recheck ID-based grants, update rules, ownership, direct links and monitoring. Newly introduced resources outside the selection remain. Nothing removes extra services automatically.
+5. If an operation fails after replacement begins, inspect Docker and use the safety point for affected items. A multi-resource restore is not atomic. Avoid other administrators, external writes, deployments, automated updates or host shutdowns during a job.
+
+## Activate the controller offline
+
+Selecting **Zentauri** also unpacks a checked staging copy below `recovery-points/staged-…`. The active accounts and audit database stay online until an operator activates the controller offline. If you also chose Docker resources, those changes are applied during the web operation. Keep the original point and installation key. The activation script verifies the original signed point again and extracts a fresh copy. The staged preview is never trusted as input.
+
+For the standard Linux Compose layout, open **Files on host** beside the original point to get its full 32-character ID. Run these commands from the matching source checkout. Substitute the actual point ID. Verify a separate offline backup and stop all writers first.
+
+```sh
+docker compose stop zentauri
+sudo python3 -B scripts/activate_recovery.py POINT_ID --activate
+ZENTAURI_MAINTENANCE=1 docker compose up -d --no-build zentauri
+```
+
+The script requires a stopped controller, the existing installation key and a private installation on the same filesystem as its parent. It keeps the previous controller state in a separate private folder and prints that path. It carries forward app and game folders, Docker configuration, home identity, local key and backup libraries. Restoring a historical controller also restores historical account access, schedules and webhooks. Review them before resuming operation. Then run `docker compose up -d --no-build zentauri` with the original environment. Keep the previous state and staged files private.
+
+On a replacement host, prepare the same version, trusted Compose configuration, original key, private home directory and external credentials separately. Copy the complete point into the private recovery library of a stopped installation with its original key in place. Activate the controller first. Restore selected Docker resources once the controller is accessible. Verify the actual host paths and Docker dependencies before starting any applications.
+
+## Configuration backups
+
+Choose **Backups → Configuration** for the following installation-wide configuration tools. Configuration archives exclude the Docker data and local recovery library.
+
 
 ## Decide what to capture
 

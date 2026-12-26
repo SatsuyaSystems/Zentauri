@@ -1,0 +1,143 @@
+.rp {
+  container: recovery / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rp :is(h2, h3, p) {
+  margin: 0;
+}
+.rp :is(.rp-bar, .rp-heading, .rp-buttons, .rp-path, .rp-status, h3) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rp :is(.rp-bar, .rp-buttons) {
+  flex-wrap: wrap;
+}
+.rp-bar {
+  justify-content: space-between;
+}
+.rp-bar > *,
+.rp-heading > div,
+.rp-layout > * {
+  min-width: 0;
+}
+.rp .rp-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: #9060ef19;
+  color: #b796ff;
+  border-radius: 12px;
+}
+.rp small {
+  display: block;
+  color: #a6a6b8;
+}
+.rp strong + small,
+.rp h2 + small,
+.rp-status small {
+  margin-top: 4px;
+}
+.rp-history {
+  padding: 16px 0;
+  border-top: 1px solid var(--border, #302c41);
+}
+.rp .rp-history:last-child {
+  padding-bottom: 0;
+}
+.rp .rp-empty {
+  padding: 32px 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.rp h3 svg,
+.rp-empty svg {
+  color: #b796ff;
+}
+.rp input[type='search'] {
+  max-width: 100%;
+}
+.rp .rp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 28%);
+  gap: var(--gap);
+  align-items: start;
+}
+.rp-layout aside {
+  position: sticky;
+  top: 18px;
+}
+.rp .rp-check,
+.rp .rp-option {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.rp input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: #9561ec;
+}
+.rp-group {
+  display: grid;
+  gap: 5px;
+}
+.rp .rp-option {
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #ffffff03;
+}
+.rp .rp-option:hover {
+  background: #ffffff08;
+}
+.rp .rp-option.chosen {
+  border-color: #9060ef55;
+  background: #9060ef10;
+}
+.rp-stage {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rp-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.rp-lines li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #302c41);
+}
+@container recovery (max-width:800px) {
+  .rp .rp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rp-layout aside {
+    position: static;
+  }
+  .rp-history .rp-buttons {
+    gap: 6px;
+  }
+}
+
+.rp .rp-option > span {
+  min-width: 0;
+}
+.rp details code {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+}

@@ -382,6 +382,11 @@ function Workspace({
     !session.registries &&
     !session.restricted &&
     !session.changeControl
+  const agentAccess = advanced && session.packaged
+  const agentSetup =
+    agentAccess && page === 'Environments'
+      ? new URLSearchParams(hash.split('?')[1]).get('agent') || undefined
+      : undefined
   const [dialog, setDialog] = useState<DialogState>()
   const open = useCallback(
     (target?: DialogState) => {
@@ -499,6 +504,28 @@ function Workspace({
             }, 0)
           }
         }
+      }
+      if (op === 'recovery.apply') {
+        const job = await api<T & { id: string }>('action', { context, op, args })
+        void track(
+          scope,
+          args.action === 'restore' ? 'recovery.restore' : 'recovery.backup',
+          async (progress) => {
+            while (activeScope.current === scope) {
+              await new Promise((resolve) => window.setTimeout(resolve, 1500))
+              const { job: state } = await api<{
+                job: { id: string; running: boolean; message: string; error?: boolean } | null
+              }>('action', { context, op: 'recovery.job', args: {} })
+              if (!state || state.id !== job.id || state.error) throw Error('Check recovery status')
+              if (!state.running) {
+                if (activeScope.current === scope) void loader.current()
+                return
+              }
+              progress(state.message)
+            }
+          },
+        ).catch(() => {})
+        return job
       }
       return await track(scope, op, () => api<T>('action', { context, op, args }))
     },
@@ -864,8 +891,8 @@ function Workspace({
               </>
             )}
             <ViewState mode={nested || page === 'Docs' ? 'hidden' : 'visible'}>
-              <div className="title-row">
-                <h1>{page}</h1>
+              <div className={page === 'Environments' ? 'title-row environment-heading' : 'title-row'}>
+                <h1>{agentSetup ? (agentSetup === 'new' ? 'Add environment' : 'Agent connection') : page}</h1>
                 <div className="row">
                   {(activePages || page === 'Operations') && (
                     <>
@@ -918,13 +945,31 @@ function Workspace({
                     </button>
                   )}
                   {page === 'Environments' &&
+                    !agentSetup &&
                     (demo ? (
                       connect
                     ) : (
-                      <button onClick={syncSession}>
-                        <RefreshCw />
-                        Discover contexts
-                      </button>
+                      <>
+                        <button
+                          onClick={syncSession}
+                          aria-label="Discover contexts"
+                          title="Discover contexts"
+                        >
+                          <RefreshCw />
+                          <span>Discover contexts</span>
+                        </button>
+                        {agentAccess && (
+                          <button
+                            className="primary"
+                            onClick={() => {
+                              location.hash = '#/environments?agent=new'
+                            }}
+                          >
+                            <Plus />
+                            Add environment
+                          </button>
+                        )}
+                      </>
                     ))}
                 </div>
               </div>
@@ -1086,6 +1131,7 @@ function Workspace({
                     <Empty>Image checks are paused during maintenance.</Empty>
                   ) : (
                     <Updates
+                      controller={agentAccess && context === 'default'}
                       key={context}
                       call={call}
                       data={data}
@@ -1191,7 +1237,19 @@ function Workspace({
                 />
               )}
               {page === 'Environments' && (
-                <Fleet session={session} current={context} switchTo={choose} demo={demo} sim={sim} />
+                <Fleet
+                  session={session}
+                  current={context}
+                  switchTo={choose}
+                  demo={demo}
+                  sim={sim}
+                  call={agentAccess ? call : undefined}
+                  setup={agentSetup}
+                  onSync={(removed) => {
+                    if (removed === context) setChosen('default')
+                    syncSession()
+                  }}
+                />
               )}
               {page === 'Settings' && (
                 <>

@@ -85,14 +85,14 @@ const catalog: [number, string, string, string, string?][] = [
     5,
     'backup-v1',
     'Backup Center',
-    'Protect settings, test a password-protected download and recover the installation.',
-    'local vault encryption key recovery retention schedule',
+    'Back up stacks, containers, storage, networks and the controller. Roll back individual resources or a full selection.',
+    'local vault encryption key recovery retention schedule restore rollback snapshots volumes',
   ],
   [
     0,
     'installation',
     'Install Zentauri',
-    'Start the 1.4.2 Compose project or the native Linux executable and create a local administrator.',
+    'Start the 1.7.0 Compose project or the native Linux executable and create a local administrator.',
     'install localhost port setup token login',
   ],
   [
@@ -197,7 +197,7 @@ const catalog: [number, string, string, string, string?][] = [
     2,
     'game-servers',
     'Game servers',
-    'Configure seven game server presets, manage files and restore world backups.',
+    'Configure seven presets, manage files, restore worlds and permanently remove game servers.',
     'gameserver Minecraft Java Bedrock Factorio Terraria Valheim Satisfactory Palworld game data files restore scheduled backups host folder host path bind mount itzg EULA Paper Vanilla Forge Fabric NetherNet UDP 25565 19132 34197 multiplayer',
   ],
   [
@@ -247,7 +247,7 @@ const catalog: [number, string, string, string, string?][] = [
     'updates',
     'Update Center',
     'Compare the container image, local tag and remote digest before an update.',
-    'update center image monitor scan changes digest status',
+    'update center controller release ghcr image monitor scan changes digest status',
   ],
   [
     3,
@@ -337,8 +337,8 @@ const catalog: [number, string, string, string, string?][] = [
     5,
     'monitoring',
     'Environments & metrics',
-    'Connect additional hosts, schedule background collection and expose Prometheus metrics.',
-    'environment context monitoring health prometheus',
+    'Pair a Zentauri Agent, connect Docker contexts and monitor environment health.',
+    'environment context monitoring health prometheus agent TLS link certificate pairing',
   ],
   [
     5,
@@ -420,7 +420,7 @@ const catalog: [number, string, string, string, string?][] = [
   [
     7,
     'release',
-    'Version 1.4.2',
+    'Version 1.7.0',
     'Review local workflows, important limits and how to build the bundled release.',
     'release version scope build',
   ],

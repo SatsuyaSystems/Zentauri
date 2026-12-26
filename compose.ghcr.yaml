@@ -1,0 +1,49 @@
+name: zentauri
+services:
+  zentauri:
+    image: ghcr.io/satsuyasystems/zentauri:stable
+    pull_policy: missing
+    ports:
+      - "${ZENTAURI_HOST_IP:-127.0.0.1}:${ZENTAURI_HOST_PORT:-7878}:7878"
+    environment:
+      ZENTAURI_DISTRIBUTION: ghcr-v1
+      ZENTAURI_MANAGE_HOME: "1"
+      ZENTAURI_LOCAL_VAULT: "1"
+      ZENTAURI_MONITOR_CONTEXTS: ${ZENTAURI_MONITOR_CONTEXTS-default}
+      ZENTAURI_MAINTENANCE: ${ZENTAURI_MAINTENANCE:-0}
+      ZENTAURI_SECURE_COOKIE: ${ZENTAURI_SECURE_COOKIE:-0}
+      ZENTAURI_GIT_ONLY: ${ZENTAURI_GIT_ONLY:-0}
+      ZENTAURI_REGISTRIES: ${ZENTAURI_REGISTRIES:-}
+      ZENTAURI_REQUIRE_LIMITS: ${ZENTAURI_REQUIRE_LIMITS:-0}
+      ZENTAURI_RESTRICT_COMPOSE: ${ZENTAURI_RESTRICT_COMPOSE:-0}
+    volumes:
+      - type: bind
+        source: ${ZENTAURI_HOME_DIR:-/srv/zentauri/network}/control
+        target: /run/zentauri-home
+      - type: bind
+        source: /srv/zentauri
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m
+      # Only the companion mounts the TLS identity.
+      - /data/network:ro,noexec,nosuid,nodev,size=64k,mode=000
+    stop_grace_period: 12m
+    pids_limit: 512
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

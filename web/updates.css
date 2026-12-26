@@ -176,3 +176,31 @@
     margin-left: 0;
   }
 }
+
+.controller-release {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+.controller-release .update-row > svg {
+  color: var(--primary);
+}
+.controller-release > :not(:first-child):not(:empty) {
+  display: block;
+  margin-top: 12px;
+}
+.controller-release .release-review,
+.controller-release small {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.controller-release h2 {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .controller-release .update-row .push {
+    margin-left: 0;
+  }
+  .controller-release .muted {
+    width: 100%;
+  }
+}

@@ -19,7 +19,11 @@
 scripts/*
 !scripts/connectors.py
 !scripts/backup.py
+!scripts/controller_update.py
 !scripts/config_backup.py
+!scripts/agent_link.py
+!scripts/recovery.py
+!scripts/recovery_data.py
 
 !README.md
 !docs/
@@ -32,3 +36,17 @@ ops/*
 !ops/home/
 ops/home/*
 !ops/home/*.py
+
+# Keep private and generated files out even under bundled source folders.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*credentials*.json
+**/setup-token
+**/*.db
+**/*.sqlite*
+**/*.log
+**/*.tar.gz

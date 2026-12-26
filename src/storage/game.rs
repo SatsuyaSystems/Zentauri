@@ -15,6 +15,9 @@ use tokio::{
 };
 use uuid::Uuid;
 
+mod purge;
+pub(crate) use purge::remove_server;
+
 const SCHEDULES: &str = "game-schedules.json";
 const CHANGED: &str = "The game server or its storage changed. Refresh the server and try again.";
 const UNSUPPORTED: &str =

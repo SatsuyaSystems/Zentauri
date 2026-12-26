@@ -1,5 +1,17 @@
 # Release verification
 
+## 1.7.0
+
+See [release checks](testing.md#170-release-checks) for guided installation, GHCR distribution, controller upgrades and rollback tests.
+
+## 1.6.0
+
+See [agent pairing and transport verification](testing.md#160-release-results) for the single-controller checks and the limits of testing on an isolated local Docker bridge.
+
+## 1.5.0
+
+See [recovery point verification](testing.md#150-release-results) for individual and combined Docker rollback tests, managed stack revisions and offline controller activation.
+
 ## 1.4.2
 
 See the [local release results](testing.md#142-release-results) for App Store installations, stack editor drafts, Activity, network creation and the live home directory migration.

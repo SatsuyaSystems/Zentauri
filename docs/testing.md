@@ -4,6 +4,77 @@ Zentauri's main integration target is **one Linux host running Docker Engine and
 
 Use the release results to see what ran and the [developer commands](#reproduce-the-checks) to repeat individual checks. A test script in the repository describes a scenario. Only a recorded run establishes a result for a particular build.
 
+## 1.7.0 release checks
+
+The [guided installer](setup.md) passed Normal and Custom on disposable Linux Docker projects. `python3 -B scripts/test_install.py` requires Python pexpect and the local 1.7.0 image. It pipes the script to Bash through a pseudo-terminal, substitutes temporary storage and an unprivileged loopback port and uses Docker to prepare root-owned directories. It checks invalid inputs, resolved policies, private file permissions, health and refusal to overwrite. Use `--ghcr` to pull the published stable image with a Docker account allowed to read it. The tests do not exercise interactive sudo authentication or public anonymous access.
+
+A disposable Linux amd64 Compose project passed both a failed-image rollback and an upgrade from 1.6.2 to 1.7.0. Checks covered the original container ID on rollback, an offline archive, the same loopback port, the health endpoint, a fresh login and the authenticated status endpoint. The packaged browser test passed the local build lockout, simulated release review, cancel and confirm actions, polling and 320 px and desktop layouts.
+
+See [GitHub distribution](releases.md) for private acceptance steps. Use `python3 -B scripts/test_controller_update.py` for offline checks and `python3 -B scripts/test_update_docker.py` for a disposable local Compose upgrade and failed-start recovery. Run `node scripts/test_update_ui.cjs zentauri:1.7.0` for the packaged browser guard and simulated release review. The Docker test requires local 1.6.2 and 1.7.0 images. It backports the helper into a throwaway older image and substitutes local images for registry access. These checks do not publish packages or verify real GHCR credentials, public downloads, cross-host agent upgrades, non-amd64 builds or recovery after a host power loss.
+
+## 1.6.2 app removal and agent releases
+
+Run `python3 scripts/build_release.py` from the checkout, then use the [browser prerequisites](#browser-checks). The removal test requires cached `nginx:stable-alpine` and `mongo:8.0` images. It creates disposable installations on the local Docker host, checks a custom bind directory, both MongoDB volumes, generated credentials, a volume schedule, a shared read-only mount and stale confirmation. The separate default folder test expects an unused `/srv/zentauri/apps` on a disposable host with no other controller mounting the parent. Never target a production database. The agent tests use an internal Docker bridge on one machine.
+
+```sh
+node scripts/test_app_removal.cjs zentauri:1.6.2
+ZENTAURI_TEST_APP_DEFAULT=1 node scripts/test_app_removal.cjs zentauri:1.6.2
+node scripts/test_game_removal.cjs zentauri:1.6.2
+python3 -B scripts/test_agent.py zentauri:1.6.2 zentauri-agent:1.6.2
+node scripts/test_agent_ui.cjs zentauri:1.6.2 zentauri-agent:1.6.2
+```
+
+## 1.6.1 game removal checks
+
+Run `node scripts/test_game_removal.cjs zentauri:1.6.1` with the [browser prerequisites](#browser-checks) on a local Docker host with `itzg/minecraft-server:stable` cached. The test creates a disposable controller, a Compose service with a sleep entrypoint, temporary host files and standalone containers with a test volume. It checks the confirmation, stale reviews, stopped consumers, archive cleanup, symlink isolation and the mobile layout. It does not launch a game, accept a license, exercise a remote Docker host or simulate a disk failure.
+
+## 1.6.0 release results
+
+These checks used one Linux Docker engine and temporary controller containers. The agent ran on an internal bridge with no published host port.
+
+| Area | Verified locally | Limits |
+| --- | --- | --- |
+| Automated checks | 173 Rust tests and 87 frontend tests passed, including authorization checks for agent actions. TypeScript, 11 archive tests and four offline recovery tests passed. | Two opt-in Rust tests were skipped. |
+| Agent identity | Two temporary controllers generated different client certificates. The agent rejected plaintext, a missing certificate, the other controller and a different binding on restart. The correct controller used Docker inventory and exec over TLS. | This checks separate keys. A copied client private key represents the same identity. No external penetration test was performed. |
+| Pairing and removal | A malformed agent code and a repeated completion failed. The original host identity survived container recreation. Removing the local context left the second controller unable to connect. | No physical second host, public port, firewall change, certificate expiration or production trust rotation was exercised. |
+| Browser | Chromium checked a single recent activity row, agent setup and resume, verification, live fleet health, switching, removal and narrow layouts. | The one-event snapshot was a fixture. The agent connection used the real local Docker socket and an isolated network. |
+
+Use the [browser prerequisites](#browser-checks). Run only on a trusted disposable Linux Docker host with the current controller and agent images. The first test loads the pairing helper from the checkout. The browser test exercises the packaged helper. Both tests remove their temporary containers and networks.
+
+```sh
+docker build -t zentauri-agent:1.6.0 ./agent
+python3 -B scripts/test_agent.py zentauri:1.6.0 zentauri-agent:1.6.0
+node scripts/test_agent_ui.cjs zentauri:1.6.0 zentauri-agent:1.6.0
+```
+
+## 1.5.0 release results
+
+The recovery tests used a single local Docker engine. All destructive checks used temporary workloads or synthetic state.
+
+| Area | Verified locally | Limits |
+| --- | --- | --- |
+| Automated checks | 173 Rust tests, 85 frontend tests, TypeScript checking, 11 archive tests and four offline recovery tests passed. | Two opt-in Rust tests were skipped. |
+| Selective recovery | A temporary container and volume were changed independently. Each rollback restored only the selected contents. The volume retained numeric ownership. A stale plan failed and a damaged archive was rejected before downtime. | No database consistency guarantees, special drivers, device files, ACLs or live database migrations were tested. |
+| Combined recovery | A removed container, local volume and user-defined bridge were recreated together from a point containing an external stack and controller state. A separate managed Nginx stack reverted to its original editor revision and running environment. A safety point was recorded. An isolated app directory test restored the original file on the host. | External Compose source files, other engines, cross-host recovery and power loss during replacement were not tested. |
+| Controller | Offline activation recovered synthetic audit and SQLite records, preserved separate directories and rejected a locked installation and a modified manifest. The live controller upgrade used a separate offline configuration archive with a verified test extraction. Local HTTPS retained its certificate. | The installed controller was previewed only. Its accounts and application data were never rolled back. |
+| Browser | Chromium exercised combined capture, verification, selective network recreation, controller staging and the configuration tab. Layout checks covered the recovery screens and 55 guides at 320 and 1366 pixels. | No physical mobile device was tested. |
+
+### Recovery tests
+
+Use the [browser prerequisites](#browser-checks) and a disposable Linux Docker host with the current controller image and `nginx:stable-alpine` cached. The Docker tests require control over that engine. They create temporary labeled resources and clean them up after the run. The controller data for the Docker tests lives in temporary memory.
+
+```sh
+python3 -B scripts/test_backup.py
+python3 -B scripts/test_recovery_offline.py
+node scripts/test_recovery_ui.cjs zentauri:1.5.0
+node scripts/test_recovery_managed.cjs zentauri:1.5.0
+docker run --rm --pull=never --read-only --network=none --cpus=1 --memory=1g \
+  --cap-drop=ALL --security-opt=no-new-privileges:true \
+  --tmpfs /data:rw,noexec,nosuid,nodev,size=750m --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  -v /var/run/docker.sock:/var/run/docker.sock -e ZENTAURI_RECOVERY_TEST=1 \
+  -i --entrypoint python3 zentauri:1.5.0 -IB - < scripts/test_recovery_points.py
+```
+
 ## 1.4.2 release results
 
 These checks ran against a single Linux Docker host. Browser tests used a separate controller with disposable accounts. The upgrade check used the installed controller.
@@ -147,8 +218,8 @@ The packaged tests run a temporary controller with Docker socket access and crea
 
 ```sh
 docker compose build
-python3 -B scripts/test_docker.py zentauri:1.4.2
-python3 -B scripts/test_external.py zentauri:1.4.2
+python3 -B scripts/test_docker.py zentauri:1.6.0
+python3 -B scripts/test_external.py zentauri:1.6.0
 ```
 
 For file and backup tests, cache the exact Python helper image pinned in [test_storage.py](../scripts/test_storage.py). The [game storage test](../scripts/test_game_storage.py) gives the helper image a temporary Minecraft repository tag. It exercises real Docker mounts, file operations, archive verification, failed extraction and restoration using disposable data. The `--scheduled` option also waits up to 85 seconds for a scheduled run. The temporary image runs Python. A game itself must be tested separately.
@@ -167,7 +238,7 @@ The separate lifecycle test needs the local Docker socket and permission to crea
 ```sh
 docker run --rm -i --network none --read-only --cap-drop=ALL \
   --security-opt=no-new-privileges:true --tmpfs /tmp:rw,noexec,nosuid,nodev,size=24m \
-  --entrypoint python3 -w /app zentauri:1.4.2 -B - < scripts/test_home_unit.py
+  --entrypoint python3 -w /app zentauri:1.6.0 -B - < scripts/test_home_unit.py
 python3 -Bu scripts/test_home.py
 python3 -Bu scripts/test_home_lifecycle.py
 ```
@@ -182,13 +253,13 @@ Install Playwright and its Chromium runtime separately. Set `PLAYWRIGHT_MODULE` 
 node scripts/test_registry_ui.cjs
 node scripts/test_audit_cleanup.cjs target/release/zentauri
 node scripts/test_layout.cjs target/release/zentauri
-node scripts/test_docs.cjs zentauri:1.4.2
+node scripts/test_docs.cjs zentauri:1.6.0
 node scripts/test_game_servers.cjs target/release/zentauri
-ZENTAURI_TEST_FACTORIO=1 node scripts/test_game_servers.cjs zentauri:1.4.2
-ZENTAURI_EDITOR_ONLY=1 node scripts/test_apps_moves.cjs zentauri:1.4.2
-ZENTAURI_SKIP_MOVES=1 node scripts/test_apps_moves.cjs zentauri:1.4.2
-node scripts/test_apps_moves.cjs zentauri:1.4.2
-ZENTAURI_EXTRA_APPS=1 node scripts/test_apps_moves.cjs zentauri:1.4.2
+ZENTAURI_TEST_FACTORIO=1 node scripts/test_game_servers.cjs zentauri:1.6.0
+ZENTAURI_EDITOR_ONLY=1 node scripts/test_apps_moves.cjs zentauri:1.6.0
+ZENTAURI_SKIP_MOVES=1 node scripts/test_apps_moves.cjs zentauri:1.6.0
+node scripts/test_apps_moves.cjs zentauri:1.6.0
+ZENTAURI_EXTRA_APPS=1 node scripts/test_apps_moves.cjs zentauri:1.6.0
 ```
 
 Run the app tests on a disposable default Docker engine with the `nginx` project name available and `node:24-bookworm-slim` in the local image cache. The editor-only run checks the forms, Activity and the MongoDB draft. It creates a temporary bridge. The default run installs Nginx, PostgreSQL and MongoDB and tests transfers. Set `ZENTAURI_SKIP_MOVES=1` for installations alone. The extra run installs Redis, Valkey and MariaDB. Installation tests bind the host's `/srv/zentauri/apps` directory and need a free `nginx` subdirectory for the one-click test. Docker may pull app images. Cleanup targets the test workloads and their app directories. Images stay cached.

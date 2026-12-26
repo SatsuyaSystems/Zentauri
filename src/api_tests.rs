@@ -333,6 +333,9 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
     ];
     let groups = [
         (1, "snapshot fleet.summary"),
+        (4, "agent.list agent.prepare agent.finish agent.remove"),
+        (5, "agent.unknown controller.unknown"),
+        (4, "controller.status controller.check controller.install"),
         (
             4,
             "home.status home.scan home.save home.renew activity.clear",
@@ -359,15 +362,24 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
         ),
         (
             4,
-            "storage.gameStatus storage.gameList storage.gameRead storage.gameChunk storage.gameWritePart storage.gameUpload storage.gameMkdir storage.gameSave storage.gameMetadata storage.gameExtract storage.gameRename storage.gameCopy storage.gameMove storage.gameRemove storage.gameBackup storage.gameSchedule storage.gameVerify storage.gameDownload storage.gameRestore storage.gameForget",
+            "storage.gameStatus storage.gameList storage.gameRead storage.gameChunk storage.gameWritePart storage.gameUpload storage.gameMkdir storage.gameSave storage.gameMetadata storage.gameExtract storage.gameRename storage.gameCopy storage.gameMove storage.gameRemove storage.gameBackup storage.gameSchedule storage.gameVerify storage.gameDownload storage.gameRestore storage.gameForget storage.gamePurgePreview storage.gamePurge storage.appList storage.appPurgePreview storage.appPurge",
         ),
-        (5, "unknown user.promote container.exec home.other"),
+        (4, "recovery.list recovery.plan recovery.apply recovery.job"),
+        (
+            5,
+            "unknown user.promote container.exec home.other recovery.other",
+        ),
     ];
     for (minimum, operations) in groups {
         for op in operations.split_whitespace() {
             let r = Request {
                 op: op.into(),
-                context: "east".into(),
+                context: if op.starts_with("controller.") {
+                    "default"
+                } else {
+                    "east"
+                }
+                .into(),
                 args: json!({"source":"editor"}),
             };
             for (index, profile) in profiles.iter().enumerate() {
@@ -377,7 +389,11 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
                     permitted,
                     "{op} for role {index}"
                 );
-                let blocked = op.starts_with("storage.game")
+                let blocked = op.starts_with("controller.")
+                    || op.starts_with("agent.")
+                    || op.starts_with("recovery.")
+                    || op.starts_with("storage.game")
+                    || op.starts_with("storage.app")
                     || matches!(
                         op,
                         "deploy.save"
@@ -580,6 +596,27 @@ async fn home_access_requires_a_global_admin_browser_and_omits_network_details_f
             )
         })
         .await;
+    for op in [
+        "controller.status",
+        "controller.check",
+        "controller.install",
+        "agent.list",
+        "agent.prepare",
+        "agent.finish",
+        "agent.remove",
+    ] {
+        f.action(&limited, op, json!({}), Code::FORBIDDEN).await;
+        let mut bearer = post_json(
+            "/api/action",
+            json!({"op":op,"args":{},"context":"east"}),
+            "",
+        );
+        bearer.headers_mut().insert(
+            header::AUTHORIZATION,
+            format!("Bearer {secret}").parse().unwrap(),
+        );
+        f.send(bearer, Code::FORBIDDEN).await;
+    }
     let revision = "a".repeat(32);
     let save = json!({
         "enabled":true, "hostname":"private-host.local", "networkId":"b".repeat(32),

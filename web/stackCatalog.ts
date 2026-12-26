@@ -200,6 +200,7 @@ export function generateTemplate(
     name: app.name.toLowerCase().replaceAll(' ', '-'),
     yaml: JSON.stringify(
       {
+        ...(install ? { 'x-zentauri-app': app.name } : {}),
         services: { [app.service]: service },
         ...(mounts.some((m) => m.type === 'volume')
           ? { volumes: { ...(!path ? { [data]: {} } : {}), ...(config ? { [config]: {} } : {}) } }

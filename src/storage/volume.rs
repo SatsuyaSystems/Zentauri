@@ -89,7 +89,10 @@ fn helper(source: Mount<'_>, op: &str, restore_label: Option<&str>) -> Result<Ve
         return Err("Pin ZENTAURI_STORAGE_HELPER to a Python 3.13 image by sha256 digest.".into());
     }
     crate::policy::check_image(&image)?;
-    let readonly = matches!(op, "backup" | "list" | "read" | "chunk");
+    let readonly = matches!(
+        op,
+        "backup" | "list" | "read" | "chunk" | "inspectGame" | "inspectApp"
+    );
     let mode = if readonly { ",readonly" } else { "" };
     let mount = match source {
         Mount::Volume(name) | Mount::GameVolume(name) => {
@@ -119,6 +122,24 @@ fn helper(source: Mount<'_>, op: &str, restore_label: Option<&str>) -> Result<Ve
         "--entrypoint",
         "python3",
     ];
+    let parent_mount;
+    if matches!(op, "inspectGame" | "purgeGame" | "inspectApp" | "purgeApp") {
+        let Mount::GameBind(path) = source else {
+            return Err("Missing game folder.".into());
+        };
+        let (parent, _) = path.rsplit_once('/').ok_or("Missing parent folder.")?;
+        let valid = if matches!(op, "inspectApp" | "purgeApp") {
+            super::apps::valid_folder(path)
+        } else {
+            super::valid_game_folder(path)
+        };
+        if !valid || parent.matches('/').count() < 2 {
+            return Err("Use a dedicated subfolder before removing game data.".into());
+        }
+        parent_mount =
+            format!("type=bind,source={parent},target=/game-parent,bind-recursive=disabled{mode}");
+        args.extend(["--mount", &parent_mount]);
+    }
     if !readonly {
         args.push("--cap-add=FOWNER");
     }
@@ -139,6 +160,27 @@ fn helper(source: Mount<'_>, op: &str, restore_label: Option<&str>) -> Result<Ve
         }
     }
     Ok(args.into_iter().map(str::to_owned).collect())
+}
+
+pub(super) async fn folder_identity(
+    app: bool,
+    context: &str,
+    path: &str,
+    apply: Option<&str>,
+) -> Result<String> {
+    let op = match (app, apply.is_some()) {
+        (false, true) => "purgeGame",
+        (false, false) => "inspectGame",
+        (true, true) => "purgeApp",
+        (true, false) => "inspectApp",
+    };
+    let args = helper(Mount::GameBind(path), op, None)?;
+    let (out, _) = engine::run(Some(context), &args, apply, 600).await
+        .map_err(|_| "Cannot verify or remove the data folder. Check the storage helper, permissions, symlinks and mount points.")?;
+    if apply.is_none() && out.trim().is_empty() {
+        return Err("Missing folder identity.".into());
+    }
+    Ok(out.trim().to_owned())
 }
 
 pub(super) fn archive_command(

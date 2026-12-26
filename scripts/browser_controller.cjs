@@ -24,7 +24,7 @@ async function freePort(udp = false) {
 }
 
 // Isolated controller and Chromium session, shared by opt-in live Docker tests.
-async function withController(data, run, { appStorage = false } = {}) {
+async function withController(data, run, { appStorage = false, recovery = false } = {}) {
   let browser, server, packaged
   try {
     let origin, code
@@ -40,7 +40,7 @@ async function withController(data, run, { appStorage = false } = {}) {
         '--security-opt=no-new-privileges:true',
         '--read-only',
         '--tmpfs',
-        '/data:rw,noexec,nosuid,nodev,size=32m',
+        recovery ? '/data:rw,noexec,nosuid,nodev,size=384m' : '/data:rw,noexec,nosuid,nodev,size=32m',
         ...(appStorage ? ['-v', '/srv/zentauri/apps:/data/apps'] : []),
         '--tmpfs',
         '/tmp:rw,noexec,nosuid,nodev,size=32m',
@@ -102,7 +102,7 @@ async function withController(data, run, { appStorage = false } = {}) {
     await ctx.addInitScript(() => {
       if (location.protocol === 'http:') localStorage.setItem('zentauri-poll', '0')
     })
-    await run({ ctx, origin })
+    await run({ ctx, origin, packaged })
   } finally {
     try {
       if (browser) await browser.close()

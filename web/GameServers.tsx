@@ -133,6 +133,19 @@ export default function GameServers(props: GameProps) {
   const choice = id === 'new' ? gameKeys.find((k) => k === view) : undefined
   const member = data.containers.find((c) => c.id === id)
   const game = member && identify(member)
+  const [removal, setRemoval] = useState<{ id: string; name: string; error?: string; done?: boolean }>()
+  async function remove(key: string, review: string, name: string) {
+    if (!member || (removal && !removal.error && !removal.done)) return
+    setRemoval({ id, name })
+    try {
+      await props.call('storage.gamePurge', { container: id, key, review, confirm: name, eraseData: true })
+      setRemoval({ id, name, done: true })
+      if (location.hash === '#/game-servers/' + id + '/remove') location.hash = '#/game-servers'
+    } catch (e) {
+      setRemoval({ id, name, error: (e as Error).message })
+    }
+    await props.refresh()
+  }
   const [search, filter] = useState('')
   const visible = gameKeys.filter((k) =>
     [games[k].title, games[k].image, games[k].description]
@@ -154,7 +167,18 @@ export default function GameServers(props: GameProps) {
   }
   return (
     <div className="games">
-      {choice ? (
+      {removal && (
+        <div className={'gm-confirm ' + (removal.error ? 'error' : 'notice')} role="status">
+          <span>
+            {removal.error ||
+              (removal.done
+                ? 'Removed ' + removal.name + ' and its game data.'
+                : 'Removing ' + removal.name + ' and its game data…')}
+          </span>
+          {(removal.error || removal.done) && <button onClick={() => setRemoval(undefined)}>Dismiss</button>}
+        </div>
+      )}
+      {removal && removal.id === id && !removal.error ? null : choice ? (
         <Builder key={choice} {...props} blocked={blocked} game={choice} close={() => select()} />
       ) : member && game ? (
         <GameManager
@@ -163,6 +187,7 @@ export default function GameServers(props: GameProps) {
           c={member}
           game={game}
           view={view}
+          remove={remove}
           renderEdit={(edit) => (
             <Builder
               {...props}

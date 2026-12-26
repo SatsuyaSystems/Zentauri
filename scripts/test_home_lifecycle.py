@@ -3,7 +3,7 @@ import secrets
 import subprocess
 import tempfile
 
-IMAGE = "zentauri:1.4.2"
+IMAGE = "zentauri:1.7.0"
 
 # Exercise the real local Docker CLI, shared socket, TLS files and lifecycle manager.
 # Isolate the child from the host network, and simulate a trusted loopback link.

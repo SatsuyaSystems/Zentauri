@@ -15,7 +15,8 @@ import { ConfigBackup, Restore } from './ConfigBackup'
 import { bytes, formatDate, type Session } from './model'
 import type { Call, Open } from './Resources'
 import { IconButton, Loading } from './ui'
-import { useStackNavigation } from './stackNavigation'
+import { deferStackNavigation, useStackNavigation } from './stackNavigation'
+import { RecoveryPoints } from './RecoveryPoints'
 import './backup-center.css'
 type Props = { call: Call; open: Open; context: string; readOnly: boolean; session?: Session }
 type ArchiveItem = { id: string; size: number; time: number }
@@ -68,7 +69,41 @@ async function unlock(f: FormData) {
 function date(value: number) {
   return value ? formatDate(value) : '—'
 }
-export function BackupCenter({ call, context, readOnly, session }: Props) {
+export function BackupCenter(props: Props) {
+  const [configuration, select] = useState(false)
+  const available =
+    props.context === 'default' &&
+    props.session?.packaged &&
+    !props.session.gitOnly &&
+    !props.session.restricted &&
+    !props.readOnly
+  if (!available) return <Configuration {...props} />
+  return (
+    <div className="backup-center col">
+      <div className="tabs" role="group" aria-label="Backup type">
+        <button
+          className={!configuration ? 'active' : ''}
+          aria-pressed={!configuration}
+          onClick={() => {
+            if (!deferStackNavigation(() => select(false))) select(false)
+          }}
+        >
+          Recovery points
+        </button>
+        <button
+          className={configuration ? 'active' : ''}
+          aria-pressed={configuration}
+          onClick={() => select(true)}
+        >
+          Configuration
+        </button>
+      </div>
+      {configuration ? <Configuration {...props} /> : <RecoveryPoints call={props.call} />}
+    </div>
+  )
+}
+
+function Configuration({ call, context, readOnly, session }: Props) {
   const [active, show] = useState<(typeof tabs)[number]>(tabs[0]),
     [data, set] = useState<Data>(),
     [version, reload] = useState(0)

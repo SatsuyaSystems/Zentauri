@@ -42,7 +42,28 @@ Run one controller per data directory. The supplied Linux Compose project starts
 
 > Anyone who can control Docker can have extensive access to the host. Keep the listener private. Use [HTTPS](#/docs/https) for remote access and limit global administration to trusted operators.
 
-## Fresh Docker Compose installation
+## Guided GitHub installation
+
+For a fresh Linux x86-64 host with Docker Engine and Compose v2, use the stable release installer. Sign in with the GitHub CLI and use `docker login ghcr.io` with a read-only package token for private releases.
+
+```bash
+gh release download -R SatsuyaSystems/Zentauri -p install.sh -O - | bash
+```
+
+When the repository and packages are public, the public command is:
+
+```bash
+curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
+```
+
+1. Choose **Normal** to use loopback port 7878, or **Custom** to choose a host address and port, HTTPS-only cookies, home identity directory, monitored contexts and workload restrictions. The default has no resource requirements.
+2. Review and confirm the plan. Docker pulls the stable image. The installer creates private storage under `/srv/zentauri` and waits for a healthy controller.
+3. Read the one-time setup code privately and choose **Connect Docker** in the browser. Create the first administrator. If you need the code again, run `docker compose exec -T zentauri cat /data/setup-token` from `~/.config/zentauri` before completing setup.
+4. Save the installation key separately. Add a read-only GHCR login in **Registries** for private [controller updates](#/docs/updates). To change settings, edit `~/.config/zentauri/.env` and run `docker compose up -d --wait` in the same directory.
+
+The installer refuses to replace an existing project. Use the existing Compose directory for upgrades.
+
+## Fresh Docker Compose installation from source
 
 These commands assume a rootful Linux Docker host and an unused `/srv/zentauri`. Run them in the project directory containing `compose.yaml`. If this is an upgrade, [check the existing data location first](#/docs/operations/migrate-a-named-volume).
 
@@ -59,7 +80,7 @@ curl -fsS http://127.0.0.1:7878/healthz
 
 Compose enables the local vault. Keep `/srv/zentauri/installation.key` private and back it up separately. See [Backup Center](#/docs/backup-v1).
 
-Skip the build if all required images for `zentauri:1.4.2` already exist locally. The controller's bind mount maps the host directory to `/data`. The controller uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
+Skip the build if all required images for `zentauri:1.7.0` already exist locally. The controller's bind mount maps the host directory to `/data`. The controller uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
 
 ## Publish on a server
 
@@ -420,6 +441,19 @@ Wait for the result, save any generated password and open **Manage stack** to re
 
 See the [first connection table](#/docs/stack-v1/install-an-app-in-one-click) for all nine presets. Choose the full editor below for existing data directories, advanced variables, GPU options or a custom Compose definition.
 
+## Permanently remove an installed app
+
+Open **Tools → App Store → Installed apps**. Each row represents one recognized installation, including older compatible App Store projects. Check the stack name carefully if you installed the same app more than once. Open **Manage stack** for ordinary stack operations that keep persistent data.
+
+1. Make an independent [backup](#/backups) of anything you need to keep. Choose **Remove** on the intended installation.
+2. Select **Stop and review** to disconnect clients and shut down the service. For a stopped app choose **Review removal**. Cancelling leaves the service stopped and its files intact.
+3. Review the exact container, saved stack revisions, folders or volumes, backup schedules and default bridge. MongoDB uses separate data and configuration storage. The entire contents of every listed location will be erased, including any pre-existing files in custom data folders.
+4. Confirm exclusive use of the storage, enter the exact stack name and choose **Permanently remove**. This also removes the associated Compose and environment files, including generated passwords. A changed installation requires a fresh review.
+
+The standard location is `/srv/zentauri/apps/<stack>`. Zentauri removes this directory when empty. With custom storage it removes only the listed `data` and `config` subdirectories and keeps their parent. Docker images, independent archives, recovery points, audit history and exported copies remain separate.
+
+Only global administrators with unrestricted editing can remove a verified installation. Shared mounts or networks, extra services, unsupported changes and protected resources block cleanup. Other stopped containers count as users. Check **Stacks** for imported projects, Git and custom Compose files. If Docker reports a partial cleanup, inspect the reported storage, network and stack before reusing the name.
+
 ## Configure a built-in template
 
 For Minecraft, Factorio and other supported games, use the dedicated [Game servers](#/docs/game-servers) setup.
@@ -620,6 +654,21 @@ Use **Delete** and confirm the name to permanently remove one archive. Keep a do
 
 > The standard installation stores these archives and their index in `/srv/zentauri/game-archives/`. Protect that directory separately. Configuration and offline installation backups exclude `games/` and `game-archives/`. Stack rollback restores the Compose definition separately from the world. Game backups cover only the mounted game data.
 
+## Permanently remove a game server
+
+Use **Stop server** to pause hosting and keep the world. Removing a stack from **Stacks** also keeps persistent storage. For a permanent cleanup, sign in as a global administrator in the browser.
+
+1. Open **Game servers → Manage → Backups**. Download and verify any saves you want to keep on another disk. Ask players to leave and choose **Stop server**. Wait for the shutdown to finish.
+2. Open **Remove → Review removal**. Check the container name, entire host folder or local Docker volume, stack revisions, dedicated default network, backup count and schedules. A custom host folder may contain unrelated files. Review its contents before continuing.
+3. Confirm that the storage belongs only to this game, type the exact container name and choose **Permanently remove**. **Cancel** discards the review. Changes to the selected resources or backup list require another review.
+4. Check **Game servers** and **Stacks** after completion. If a Docker or filesystem error interrupts cleanup, check the reported path, remaining Docker resources and backup schedules before reusing the name. Removal spans multiple systems and cannot be undone.
+
+Zentauri deletes the stopped container, everything in the listed storage including hidden files, its game archives and schedule, and any volume schedule for that volume. For dedicated Zentauri editor stacks it also removes the stack record and its saved Compose revisions. Only an unshared Compose default bridge is eligible for network cleanup. An external project's Compose files remain on its host. Disable any outside automation that would recreate the container.
+
+Shared mounts, extra mounts, protected containers, multi-container projects and unverified storage block removal. Other stopped containers count as users. A host folder must be a dedicated subdirectory at least three components deep. A symlink or disk mount in place of the game directory is unsafe. Use **Stacks** for imported projects, Git deployments and custom projects with extra files.
+
+Docker images, independent volume archives, recovery points, installation backups, audit records and downloaded copies remain available separately. Review these in [Backups](#/backups) or at their original location if you also want to retire independent copies.
+
 ## Troubleshoot startup and connections
 
 | Symptom | First check |
@@ -717,6 +766,16 @@ The built-in public providers require a repository for **List tags**. Some indep
 ## Remote tag changes
 
 # updates
+## Update Zentauri itself
+
+The GitHub download uses `compose.ghcr.yaml` and `ghcr.io/satsuyasystems/zentauri:stable`. During private testing, sign in to GHCR on the host and connect a separate read-only login in **Registries** for the controller. Local builds stay on the source release process. Run `python3 scripts/build_release.py` from the reviewed checkout and then `docker compose up --no-build -d --wait` to install a new local build.
+
+On a standard GitHub installation, sign in as an unrestricted global administrator and select **default**. Open **Update Center → Check for updates**. Review the release version and digest. Finish deployments, check disk space and save an independent backup and installation key. Confirm **Install and restart** only when a short interruption is acceptable. Checks never trigger a scheduled controller restart.
+
+A temporary helper downloads the reviewed digest and creates an offline controller backup under `/srv/zentauri/controller-updates/`. The browser and optional home endpoint disconnect briefly. Other containers keep running. Reload after the health check. The helper tries to restart the previous controller if startup fails. Data migrations are not reversed. Keep workload data, home certificates, recovery points and keys separately. Review old archives manually.
+
+For a manual GitHub upgrade, back up first and use `docker compose pull` followed by `docker compose up -d --wait` from the download directory with the file named `compose.yaml`. Keep the same data bind. Agent commands use the matching version. Existing remote agents are upgraded separately.
+
 ## Decide whether to update
 
 Expand **Container versions** in [Update Center](#/update-center). Compare the running container image ID with the current local image ID. Compare the registry digest separately. A local image ID and a registry manifest digest identify different objects.
@@ -909,7 +968,7 @@ Set these values on the service process. For a container, pass them explicitly t
 ## Core options
 
 # release
-## What to explore in 1.4.2
+## What to explore in 1.7.0
 
 - **[App Store](#/docs/templates)** installs nine common applications with generated credentials where needed.
 - **[Network access](#/docs/network-access)** connects a phone or laptop to the dashboard on a trusted home network.

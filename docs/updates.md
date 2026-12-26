@@ -1,5 +1,7 @@
 # Image monitor and Update Center
 
+For the controller itself, see [web upgrades](releases.md#update-from-the-web). The [installer](setup.md) is for new hosts. The following workflows update Docker workloads.
+
 Open **Update Center** as a global administrator and select a Docker environment. Scanning is off by default. Viewing the page loads local inventory and saved results. Registry lookups occur only for tags you explicitly check or monitor.
 
 ## Compare tags
