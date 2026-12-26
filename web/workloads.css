@@ -155,6 +155,14 @@
   border-top: 1px solid var(--hair);
   gap: 13px;
 }
+.wl-gpu > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 570;
+}
+.wl-gpu[open] > summary {
+  margin-bottom: 12px;
+}
 .wl-choices {
   gap: 12px 24px;
 }

@@ -85,7 +85,9 @@ import { track, trackDeployment, scopes } from './tasks'
 import { DeploymentProgress } from './DeploymentProgress'
 import { Studio, OverviewTools, LabelRule, TaskIndicator } from './Studio'
 import { BackupCenter } from './BackupCenter'
+import { NetworkAccess, NetworkAccessEntry } from './NetworkAccess.tsx'
 import { ResourcePage, ResourceParent } from './ResourcePage'
+import type { EditorDraft } from './quickInstall'
 import { resourceHash, resourceRoute } from './resourceRoutes'
 
 const QuickApps = lazy(() => import('./QuickApps'))
@@ -366,12 +368,29 @@ function Workspace({
   const [platforms, expand] = useState(
     () => localStorage.getItem('zentauri-platforms') === 'open' || session.contexts.length > 1,
   )
+  const global = me.admin,
+    admin = !session.maintenance && (global || me.grants[context] === 'admin'),
+    operator = !session.maintenance && (admin || me.grants[context] === 'operator')
+  const gitOnly = session.gitOnly
+  const advanced =
+    global &&
+    admin &&
+    !demo &&
+    !gitOnly &&
+    session.editing !== false &&
+    !session.limits &&
+    !session.registries &&
+    !session.restricted &&
+    !session.changeControl
   const [dialog, setDialog] = useState<DialogState>()
-  const open = useCallback((target?: DialogState) => {
-    const next = target && resourceHash(target)
-    setDialog(next ? undefined : target)
-    if (next) location.hash = next
-  }, [])
+  const open = useCallback(
+    (target?: DialogState) => {
+      const next = target && resourceHash(target, advanced)
+      setDialog(next ? undefined : target)
+      if (next) location.hash = next
+    },
+    [advanced],
+  )
   useEffect(() => {
     open(undefined)
     if (!context) {
@@ -393,21 +412,13 @@ function Workspace({
 
   const requestId = useRef(0)
   const data = snapshot?.key === context ? snapshot.data : blank
-  const global = me.admin,
-    admin = !session.maintenance && (global || me.grants[context] === 'admin'),
-    operator = !session.maintenance && (admin || me.grants[context] === 'operator')
-  const gitOnly = session.gitOnly
-  const advanced =
-    global &&
-    admin &&
-    !demo &&
-    !gitOnly &&
-    session.editing !== false &&
-    !session.limits &&
-    !session.registries &&
-    !session.restricted &&
-    !session.changeControl
   const scope = (demo ? 'demo' : me.name) + ':' + context
+  // Generated credentials stay in memory and never enter the URL or browser storage.
+  const [appDraft, setAppDraft] = useState<{ scope: string; draft: EditorDraft }>()
+  const deployHash = resourceHash({ op: 'deploy.save' })!
+  useEffect(() => {
+    if (hash !== deployHash || scope !== appDraft?.scope) setAppDraft(undefined)
+  }, [scope, hash])
   const [readAt, markRead] = usePreference(scope + ':read', 0)
   const [label, setLabel] = usePreference(scope + ':label', '')
   const [matches, setMatches] = useState<{ key: string; ids: string[]; error?: string }>()
@@ -948,7 +959,9 @@ function Workspace({
             )}
             {nested && (
               <ResourceParent.Provider value={page}>
-                {context && data === blank ? (
+                {global && !demo && hash.split('?')[0] === '#/settings/network-access' ? (
+                  <NetworkAccess call={call} readOnly={!!session.maintenance} close={toList} />
+                ) : context && data === blank ? (
                   problem ? null : (
                     <Loading />
                   )
@@ -966,7 +979,11 @@ function Workspace({
                 ) : screen ? (
                   <ResourceView
                     key={context + hash}
-                    dialog={screen}
+                    dialog={
+                      hash === deployHash && appDraft?.scope === scope
+                        ? { ...screen, appDraft: appDraft.draft }
+                        : screen
+                    }
                     call={call}
                     close={toList}
                     done={(message) => {
@@ -1022,6 +1039,7 @@ function Workspace({
                   }}
                 />
               )}
+              {global && !demo && page === 'Settings' && !nested && <NetworkAccessEntry />}
               {global && !demo && context && page === 'Settings' && <LabelRule {...{ label, setLabel }} />}
               {global && !demo && context && page === 'Containers' && label && (
                 <p className="notice label-notice">
@@ -1079,6 +1097,10 @@ function Workspace({
                 ) : page === 'App Store' ? (
                   <Suspense fallback={<Loading />}>
                     <QuickApps
+                      editStack={(draft) => {
+                        setAppDraft({ scope, draft })
+                        location.hash = deployHash
+                      }}
                       key={context}
                       {...{ call, data, session, connected }}
                       refresh={() => refresh(true)}
@@ -1096,7 +1118,19 @@ function Workspace({
                 ) : page === 'Host' ? (
                   <HostPage data={data} call={call} demo={demo} />
                 ) : page === 'Activity' ? (
-                  <Events data={data} readable={props.readable} />
+                  <Events
+                    key={scope}
+                    data={data}
+                    readable={props.readable}
+                    clear={
+                      global && !demo && !session.maintenance && connected
+                        ? async () => {
+                            await call('activity.clear', { confirm: true })
+                            if (scope === activeScope.current) await refresh(true)
+                          }
+                        : undefined
+                    }
+                  />
                 ) : page === 'Containers' ? (
                   <Containers {...props} />
                 ) : (

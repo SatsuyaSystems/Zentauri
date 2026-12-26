@@ -225,7 +225,35 @@ function eventStyle({ success, op }: Log) {
   return { icon: entity === 'container' ? Box : Activity, tone: 'info' }
 }
 
-export function Events({ data, all, readable }: { data: Snapshot; all?: () => void; readable?: boolean }) {
+export function Events({
+  data,
+  all,
+  readable,
+  clear,
+}: {
+  data: Snapshot
+  all?: () => void
+  readable?: boolean
+  clear?: () => Promise<void>
+}) {
+  const [confirm, ask] = useState(false)
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
+  async function clearAll() {
+    if (!clear || busy) return
+    wait(true)
+    fail('')
+    try {
+      await clear()
+      search('')
+      set('All events')
+      ask(false)
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      wait(false)
+    }
+  }
   const [query, search] = useState('')
   const [filter, set] = useState('All events')
   const events = all
@@ -253,20 +281,27 @@ export function Events({ data, all, readable }: { data: Snapshot; all?: () => vo
         ) : (
           <>
             <SearchBox placeholder="Search events…" value={query} change={search} />
-            <Select
-              label="Event status"
-              value={filter}
-              change={set}
-              options={[
-                'All events',
-                'Successful',
-                'Failed',
-                'Out of memory',
-                'Health checks',
-                'Unexpected exits',
-                'Stopped',
-              ]}
-            />
+            <div className="row tools">
+              <Select
+                label="Event status"
+                value={filter}
+                change={set}
+                options={[
+                  'All events',
+                  'Successful',
+                  'Failed',
+                  'Out of memory',
+                  'Health checks',
+                  'Unexpected exits',
+                  'Stopped',
+                ]}
+              />
+              {clear && !confirm && (
+                <button type="button" disabled={!data.events.length} onClick={() => ask(true)}>
+                  <Trash2 /> Clear activity
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -274,6 +309,35 @@ export function Events({ data, all, readable }: { data: Snapshot; all?: () => vo
         <small className="activity-period">
           Up to 200 recent actions, including up to 100 Docker events from the past 24 hours.
         </small>
+      )}
+      {clear && confirm && (
+        <div className="notice col" role="group" aria-label="Clear all activity">
+          <strong>Clear activity for this environment?</strong>
+          <span>
+            This clears all events from Activity and Recent activity for everyone, including filtered events.
+            Audit records and Docker logs are preserved.
+          </span>
+          {error && (
+            <div role="alert" className="error">
+              {error}
+            </div>
+          )}
+          <div className="row tools">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                ask(false)
+                fail('')
+              }}
+            >
+              Cancel
+            </button>
+            <button type="button" className="danger" disabled={busy} onClick={() => void clearAll()}>
+              {busy ? 'Clearing…' : 'Clear all activity'}
+            </button>
+          </div>
+        </div>
       )}
       <div className="event-list">
         {!events.length && <Empty>No activity to show</Empty>}

@@ -14,7 +14,9 @@ Use **Clear logs** in **Audit log** to remove old local records. This action is 
 4. For **All existing entries**, type `CLEAR` to confirm the scope. Choose **Clear entries** only when you are ready to delete those records.
 5. Check the new `audit.clear` event for the administrator, scope and number removed. The new event remains visible even after clearing all previous entries.
 
-Matching Zentauri actions also disappear from **Activity**. Docker events, container output, timeline samples, previous exports, backups and forwarded syslog records are unaffected. For a temporary clean view of one container's output, choose **Logs → Clear view** in that container.
+To clear the shared event feed alone, open **Activity → Clear activity** and confirm **Clear all activity**. A global administrator can do this for the selected environment in a browser session outside maintenance mode. Both Activity and Recent activity hide earlier entries for all users, including entries outside the current filter. New events appear normally. The cutoff survives restarts. The audit log records this operation. Container logs, Docker events and historical metrics remain intact.
+
+When you delete audit records, matching Zentauri actions also disappear from **Activity**. Docker events, container output, timeline samples, previous exports, backups and forwarded syslog records are unaffected. For a temporary clean view of one container's output, choose **Logs → Clear view** in that container.
 
 ## Enable forwarding on Unix
 

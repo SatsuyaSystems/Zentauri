@@ -328,6 +328,14 @@ impl Deploy {
         } else {
             None
         };
+        if current.is_none()
+            && action == "save"
+            && r.settings.source == "editor"
+            && p.context == "default"
+        {
+            summary["appStorage"] =
+                app_storage::plan(self.root.parent().ok_or(STORAGE)?, &p.name, &model)?;
+        }
         // Re-fetching a missing Git checkout must remain possible. Report the
         // missing baseline explicitly rather than claiming the files match.
         let missing = current.is_some_and(|old| {

@@ -14,6 +14,29 @@ The archive contains accounts, password hashes, teams, environment groups, roles
 
 Back up the service configuration, proxy and SSO secrets, external Docker contexts and credentials, SSH material and credential helpers separately. Save the Zentauri version and deployment settings alongside each snapshot. Use application-consistent backups for managed databases, Docker volumes and bind mounts. This tool neither snapshots the Docker engine nor rolls back running workloads.
 
+## Home network identity
+
+The Linux Compose companion keeps the [home HTTPS](https.md#home-network-access) settings in `control/settings.json` and the certificate authority (CA) and server certificate with their keys in `identity/` under `ZENTAURI_HOME_DIR`. Both directories are private. The default parent is `/srv/zentauri/network`. The CA private key is separate from the controller's `installation.key`. Backup Center, S3 configuration backups and `scripts/backup.py` all exclude this companion directory. Exclude the transient `control/control.sock` from copies. Keep both PEM bundles private.
+
+1. While access is active, open **Settings → Network access** on the controller host. Record the CA's SHA-256 fingerprint separately so you can verify it after recovery. If access has never been enabled, there is no CA to save.
+2. Before moving to another host, choose **Disable network access** and **Save changes**. Verify **Disabled** before making the migration copy. An enabled configuration can start listening again as soon as the saved network matches.
+3. Run `docker compose stop zentauri`. Copy the entire companion directory to encrypted, access-controlled storage, preserving numeric ownership and permissions. Anyone with the CA private key could issue certificates trusted by your devices. Only share the public certificate with clients.
+4. For a routine backup on the original machine, run `docker compose start zentauri` and check its status. For a migration, keep the old instance offline.
+
+Restore only a trusted copy while the companion is stopped. On a replacement host, use a copy saved with network access disabled or start with a fresh identity. Keep the companion stopped during controller recovery. Before restarting it, compare the restored CA fingerprint with your record. For the default location, the following command prints the fingerprint and validity dates. **Never send `issuer.pem` to a device. It contains the private key.**
+
+```sh
+sudo openssl x509 -in /srv/zentauri/network/identity/issuer.pem -noout -fingerprint -sha256 -dates
+```
+
+Once the local controller and companion are ready, verify the interface, subnet and router again. Check the displayed CA fingerprint after enabling access.
+
+If the identity is missing or compromised, retire the old CA from client trust stores. Use a fresh identity in a new private directory, enable access locally, verify the new fingerprint and install the new public certificate on each device. Never restore a suspected compromised key.
+
+## App Store data
+
+New app folders under `/srv/zentauri/apps/` and the private `network/` directory are excluded from manager archives. Keep separate backups of app data, any custom directories, explicitly selected volumes and both network certificate bundles. Stop writers or use application-native backups for databases. Restore the original app paths and ownership before redeploying a saved definition. Existing volumes remain in use until you explicitly migrate them.
+
 ## Game worlds
 
 The default host path is `/srv/zentauri/games/<stack>`. Inside the Zentauri service this is `/data/games/<stack>`. Online configuration snapshots and offline manager backups include `game-schedules.json` when present. Both skip the live `games/` directory and the separate `game-archives/` directory. A saved Compose definition records the mount and settings, so a redeploy with missing data can start an empty world.
@@ -84,14 +107,15 @@ If the backup fails, inspect the error and restart the original service once it 
 sudo python3 -B scripts/backup.py restore "$archive" "/srv/zentauri-restored-$stamp"
 ```
 
-For local key storage, recover the original key from your separate secure copy and place it at `/srv/zentauri-restored-$stamp/installation.key`, readable only by the service account. For an external key, confirm its read-only mount. Before switching directories, stop Zentauri and any games using its [game world paths](#game-worlds). Rename the current directory to a private rollback path and move the restored directory to `/srv/zentauri`. Confirm ownership and mode `0700` on the controller directory. Restore game worlds separately and preserve each game's permissions. Start with `ZENTAURI_MAINTENANCE=1 docker compose up --no-build -d --wait zentauri` and follow the checklist below.
+For local key storage, recover the original key from your separate secure copy and place it at `/srv/zentauri-restored-$stamp/installation.key`, readable only by the service account. For an external key, confirm its read-only mount. Before switching directories, stop both Compose services and any games using the [game world paths](#game-worlds). Rename the current directory to a private rollback path and move the restored directory to `/srv/zentauri`. Confirm ownership and mode `0700` on the controller directory. Restore game worlds separately and preserve each game's permissions. Start only the local controller with `ZENTAURI_MAINTENANCE=1 docker compose up --no-build -d --wait zentauri` and follow the checklist below.
 
 ## Verify recovery
 
 1. Confirm the snapshot is from the intended environment and version. Check application settings, credential paths, context names, absolute mounts and Git repositories before allowing access to real engines. Polling and automatic policy repairs can resume on the first scheduled sweep. Set `ZENTAURI_MAINTENANCE=1` for the first start of an initialized restore.
 2. Keep the old instance offline. Start one recovered instance behind the usual access controls. Sign in with a local administrator, verify users and roles, inspect audit history and review deployment revisions and policy bindings. Maintenance mode disables automatic jobs, webhooks, external sign-in and resource changes. Login, audit and inventory caches may still update on disk. If the app requests initial setup, stop it and check the data path.
-3. Reconcile resource state with Docker before deploying. Disable maintenance mode and recreate the service only after checking all automation settings. Restore workload data through its own recovery procedure. Revoke obsolete accounts and rotate any credentials or webhook tokens that the snapshot may have re-enabled.
-4. To roll back the cutover, stop the recovered instance and reselect the old data directory or original Compose configuration. Changes made after the snapshot require separate reconciliation.
+3. Reconcile resource state with Docker before deploying. Restore workload data through its own recovery procedure. Check automation settings before disabling maintenance mode. For the base Linux Compose installation, run `ZENTAURI_MAINTENANCE=0 docker compose up --no-build -d --wait zentauri` to resume local operation. Revoke obsolete accounts and rotate any credentials or webhook tokens that the snapshot may have re-enabled.
+4. Review the [home network identity](#home-network-identity). Once any saved network access may safely resume, enable access again in **Settings → Network access**. Check status locally before connecting another device.
+5. To roll back the cutover, stop the recovered instance and reselect the old data directory or original Compose configuration. Changes made after the snapshot require separate reconciliation.
 
 ## Format, safeguards and limits
 

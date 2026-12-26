@@ -49,7 +49,12 @@ const routes: Record<string, string> = {
   'local.objects': 'swarm/objects',
 }
 export const containerTabs = ['Overview', 'Logs', 'Stats', 'Inspect', 'Console', 'Attach']
-export function resourceHash({ op, container, tab, ids, name, image, imageId, since }: DialogState) {
+export function resourceHash(
+  { op, container, tab, ids, name, image, imageId, since }: DialogState,
+  advanced = false,
+) {
+  if (advanced && op === 'network.create') op = 'local.network'
+  if (advanced && op === 'volume.create') op = 'local.volume'
   if (!Object.hasOwn(routes, op)) return
   const path = ['#', routes[op]]
   const query = new URLSearchParams()

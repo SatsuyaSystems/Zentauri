@@ -186,3 +186,14 @@ test('Read-only administrators can use Docker views without gaining write tools'
     assert.ok(route(path), path)
   }
 })
+
+test('network and volume creation stay in the page layout on advanced hosts', () => {
+  for (const kind of ['network', 'volume']) {
+    const target = { op: kind + '.create' }
+    const path = resourceHash(target, true)!
+    assert.equal(path, '#/' + kind + 's/new')
+    assert.deepEqual(route(path), { op: 'local.' + kind })
+    assert.equal(route(path, viewer), undefined)
+    assert.equal(resourceHash(target, false), undefined)
+  }
+})

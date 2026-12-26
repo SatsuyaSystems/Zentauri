@@ -27,6 +27,7 @@ import { address, findTopics, linkTarget, parts, type Block, type Topic } from '
 import { compileGuides, groups, sources } from './docs-content'
 import guides from './docs-guides.md?raw'
 import readme from '../README.md?raw'
+import { version } from '../package.json'
 import './docs.css'
 
 const manual = import.meta.glob<string>(
@@ -444,7 +445,7 @@ export function Docs({ hash }: { hash: string }) {
           Documentation
         </a>
         <a href={address('release')} className="zd-version">
-          v1.3.0
+          v{version}
         </a>
         <div className="zd-search">
           <Search />

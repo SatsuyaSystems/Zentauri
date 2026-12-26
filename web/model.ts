@@ -308,6 +308,7 @@ export const actions: Record<string, string> = {
   'image.check': 'Image checked',
   'image.pull': 'Image pulled',
   'image.remove': 'Image removed',
+  'activity.clear': 'Activity cleared',
   'network.create': 'Network created',
   'network.remove': 'Network removed',
   'volume.create': 'Volume created',

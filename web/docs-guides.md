@@ -38,7 +38,7 @@ docker compose ls --all
 # installation
 ## Choose an installation
 
-Use one instance per data directory. The supplied Compose project runs on Linux with access to the Docker socket. Its default host address is `127.0.0.1:7878`. The native executable uses the Docker CLI and contexts of its operating-system account.
+Run one controller per data directory. The supplied Linux Compose project starts the `zentauri` controller with access to the Docker socket. A fresh installation runs just this one container. The controller publishes `127.0.0.1:7878`. When enabled, the home companion uses host networking without the Docker socket. The standalone executable uses its operating-system account's Docker CLI and contexts.
 
 > Anyone who can control Docker can have extensive access to the host. Keep the listener private. Use [HTTPS](#/docs/https) for remote access and limit global administration to trusted operators.
 
@@ -59,7 +59,13 @@ curl -fsS http://127.0.0.1:7878/healthz
 
 Compose enables the local vault. Keep `/srv/zentauri/installation.key` private and back it up separately. See [Backup Center](#/docs/backup-v1).
 
-Skip the build if the correct `zentauri:1.3.0` image already exists locally. The bind mount maps the host directory to `/data`. The service uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
+Skip the build if all required images for `zentauri:1.4.2` already exist locally. The controller's bind mount maps the host directory to `/data`. The controller uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
+
+## Publish on a server
+
+Edit the `ports` entry for `zentauri` in `compose.yaml`. The default `127.0.0.1:7878:7878` is local. For a server on an isolated management network, `0.0.0.0:7878:7878` publishes unencrypted HTTP on every IPv4 interface. Use the actual server address to connect. See [server bindings and SSH access](#/docs/operations/choose-the-host-address-and-port) before exposing any port.
+
+Keep the default mapping for [home HTTPS](#/docs/network-access). Its switch controls the companion only. A directly published HTTP port remains reachable independently.
 
 ## First administrator
 
@@ -74,6 +80,8 @@ docker compose exec -T zentauri cat /data/setup-token
 
 The setup code changes on each restart until setup succeeds, then the file is removed. If an initialized instance asks for setup again, stop and check its data mount before creating another account.
 
+To sign in from a second device at home, follow [Network access](#/docs/network-access). You can leave it disabled if you only use this computer.
+
 ## Native Linux alternative
 
 Start the [bundled executable](#/docs/release/build-from-source) from the project directory. Keep that working directory stable or set `ZENTAURI_DATA` to an absolute private path. Stop any other listener on the same address first.
@@ -83,6 +91,93 @@ Start the [bundled executable](#/docs/release/build-from-source) from the projec
 ```
 
 In another terminal, read `.zentauri/setup-token` from the same directory if setup is pending. The native service needs the Docker CLI and engine permissions. Compose v2 supports stacks, Git and CA certificates support repositories, and Buildx supports tag checks.
+
+# network-access
+## Open Zentauri on another device
+
+Use **[Settings → Network access](#/settings/network-access)** to reach the Zentauri dashboard from your phone or laptop on a trusted home network. Start on the computer running the controller. Keep [the local dashboard](http://127.0.0.1:7878) open there until the second device connects.
+
+| Where you are | Address to use |
+| --- | --- |
+| On the controller host | `http://127.0.0.1:7878` also works while home access is off |
+| On a device on your home network | The displayed HTTPS hostname, initially `https://zentauri.local:8443` |
+| On the same network when the name fails | The current IP address shown in Settings, including `https://` and the HTTPS port |
+
+These settings apply to the **controller computer** across all Docker environments. Changing the environment selector leaves this listener in place. [Container ports](#/docs/networks/reach-a-published-port), game servers and the Docker API have separate access controls.
+
+## Check the installation
+
+- Use the standard [Linux Compose installation](#/docs/installation) with rootful Docker Engine. The standalone controller lacks the companion. This setup targets Linux hosts and excludes Docker Desktop, Windows and macOS as servers. Phones, tablets and desktop browsers can be clients.
+- Sign in as a **global administrator** in a browser. Network settings require an interactive session cookie. Personal API tokens cannot manage them. Maintenance mode allows review only.
+- Connect the host to your home router over Ethernet or Wi-Fi. Detection needs a private IPv4 subnet within `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`, a default route and the router's hardware address (MAC) on the local link. A VPN, isolated guest network or missing gateway can prevent detection.
+- Keep this management interface private. Do not forward its port through the router, publish it through a public proxy or expose the Docker socket. If you already run a fixed HTTPS or OIDC gateway, follow the [gateway guide](#/docs/https) before changing deployments.
+
+## Enable HTTPS at home
+
+1. In [Network access](#/settings/network-access), choose **Enable network access**. A short-lived Docker process reads the host interfaces and exits. Use **Refresh status** to repeat discovery. Saving the trusted network creates the home container from the installed image and starts HTTPS. Cancelling leaves access off.
+2. Select **Network interface**. Check the interface, private subnet and gateway address. For example, a host at `192.168.1.23` can belong to subnet `192.168.1.0/24` with router `192.168.1.1`. Use the values detected on your host. Zentauri also remembers the router's MAC as part of the network identity.
+3. Keep **Local hostname** at `zentauri.local` or choose a unique single name such as `office-pc.local`. Use 1 to 63 lowercase letters, digits or internal hyphens before `.local`. Keep **HTTPS port** at `8443` or choose a free TCP port from `1024` through `65535`, excluding `7878`.
+4. Once you recognize the network, check **I trust this network** and choose **Save changes**. Wait for **Active**. If the status shows **Waiting**, compare the detected network with the saved one before changing anything.
+5. Verify the public certificate on the second device, then open the HTTPS address. Keep the local tab available in case you change the address or turn access off.
+
+> The saved network details help detect when a laptop leaves home. Another network can imitate them. Continue to require sign-in, restrict the HTTPS port in the host firewall and grant access only to trusted users.
+
+## Verify the certificate
+
+When you first enable access, Zentauri creates a certificate authority (CA) for this installation. Its private key signs the HTTPS server certificate. Installing the public CA lets the device trust certificates issued by that authority. Only add it to devices you manage and remove it when you retire the installation.
+
+1. On the controller computer, open the trusted local Settings page. Choose **Download certificate** for `zentauri-ca.crt` (PEM) or **Download .cer** for `zentauri-ca.cer` (DER). Both contain the same public CA. Keep the displayed SHA-256 fingerprint available for comparison.
+2. Transfer the public certificate to the second device through a trusted channel, such as a direct cable. **Never transfer the CA private key to a client.**
+3. Check the certificate's SHA-256 fingerprint against the value in the local tab. Compare every pair of digits. If the values differ, discard the file and investigate before installing anything.
+4. Import the verified certificate as a trusted root for websites. Follow the device guidance below. Managed devices may require approval from their administrator.
+
+On a computer with [OpenSSL](https://docs.openssl.org/3.3/man1/openssl-x509/), run the command for your download. Both commands print the same certificate fingerprint. A checksum of the file itself can differ because the encodings differ.
+
+```sh
+openssl x509 -in zentauri-ca.crt -noout -fingerprint -sha256
+openssl x509 -inform DER -in zentauri-ca.cer -noout -fingerprint -sha256
+```
+
+## Trust the CA on your device
+
+| Device | What to do with the verified public certificate |
+| --- | --- |
+| iPhone or iPad | Install the downloaded profile in Settings. Then open **General → About → Certificate Trust Settings** and enable full trust for this CA. See [Apple's instructions](https://support.apple.com/en-us/102390). |
+| Android | Search Settings for **Install a certificate**, select **CA certificate** and choose the file. Menu names vary by manufacturer. See [Google's certificate settings](https://support.google.com/pixelphone/answer/2844832?hl=en). |
+| Windows | Open the certificate, choose **Install Certificate**, then **Current User** and **Trusted Root Certification Authorities**. Check [Windows certificate stores](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/local-machine-and-current-user-certificate-stores) before expanding trust to other users. |
+| macOS | Add the certificate in Keychain Access and review its SSL trust setting. See [Apple's trust settings](https://support.apple.com/en-ca/guide/keychain-access/kyca11871/mac). |
+| Ubuntu | Use the verified PEM certificate with a `.crt` suffix. Follow [Ubuntu's CA installation guide](https://ubuntu.com/server/docs/how-to/security/install-a-root-ca-certificate-in-the-trust-store/). Check the browser's own certificate settings too. |
+
+## Scan the address and sign in
+
+Connect the second device to the same trusted network. Select **Hostname** and scan the QR code or type the complete address in the browser. The QR code contains the URL only. Confirm that the address matches the one in Settings and that the browser accepts HTTPS before signing in with your Zentauri account.
+
+If the hostname fails, select **IP address** and use that QR code instead. Zentauri shows only the IP address when it cannot advertise the local name. The name uses [multicast DNS](https://www.rfc-editor.org/info/rfc6762/) over UDP port `5353`. Some networks block multicast or prevent Wi-Fi devices from contacting each other. The IP address bypasses name lookup. It still requires a reachable host and a trusted certificate.
+
+## When your address or router changes
+
+The companion checks the network about every five seconds. A new host IP within the same trusted network updates the address and server certificate automatically. The name stays useful across DHCP renewals. An old IP bookmark or QR code may need replacing.
+
+When the interface, subnet, gateway address or gateway MAC changes, the HTTPS listener stops. Return to the trusted network to resume access. If you replaced your router or intentionally changed networks, open the local controller, select the newly detected network under **Network interface**, verify it, check **I trust this network** and choose **Save changes**. Leave access off on unfamiliar networks.
+
+## Renew or disable access
+
+- **Renew the server certificate.** Zentauri issues a server certificate for 365 days and renews it automatically with 30 days or less remaining. Name and address changes also trigger reissue. While access is active, choose **Renew certificate** and **Confirm renewal** for a manual reissue. This may briefly disconnect clients. Devices keep their existing CA trust.
+- **Replace expired trust.** The private CA lasts ten years. When it expires, the installation creates a new CA. Verify its new fingerprint locally, remove the old trust entry and install the new public certificate on each device. Investigate an unexpected fingerprint change before proceeding.
+- **Turn off the listener.** From the host, choose **Disable network access** and **Save changes**. Verify **Disabled**. Zentauri removes the home container and keeps the selected network, hostname, port, CA and server certificate. When enabling it again, confirm the network. The existing certificate is reused if it still matches and has more than 30 days left. The local controller remains available on port `7878`. Remove the CA from devices that no longer need it.
+
+## Troubleshoot a connection
+
+| Symptom | Next check |
+| --- | --- |
+| Unavailable | Run `docker compose ps` in the installation directory. Check the controller, local Docker socket and private control directory. Review the [operations guide](#/docs/operations). |
+| Disabled | Enable access and save from a global administrator's browser session. |
+| Waiting | Check that the local dashboard opens and initial setup is complete. Check the default route, interface, subnet and router identity. Reconnect to the trusted network. |
+| Settings changed in another tab | Refresh the page and review the current values before saving again. |
+| Error | Read the status detail. Check whether another process already uses the selected TCP port. Inspect `docker logs --tail 50 zentauri-home-1` locally. |
+| Active but the IP address times out | Verify the current HTTPS address, Wi-Fi network and firewall. Guest isolation can block traffic between devices. |
+| Browser certificate warning | Check the client clock, hostname or IP, installed CA and current fingerprint. Never bypass the warning to enter credentials. |
+| Access lost after a restore | The companion has separate storage. Review [network identity recovery](#/docs/backup/home-network-identity) before trusting a replacement CA. |
 
 # dashboard
 ## Understand the selected host
@@ -97,11 +192,11 @@ In another terminal, read `.zentauri/setup-token` from the same directory if set
 
 Global administrators can open [Host](#/host) to compare **Host details** with **Docker Engine**. Check the kernel, CPU count and memory on the left, then confirm the engine version, storage and logging drivers on the right. Use [GPU Center](#/host/gpus) to check device options. Refresh **Docker disk usage** for the engine's active counts and reclaimable estimates.
 
-Reclaimable space is an estimate. Check [image cleanup rules](#/docs/local-tools/cleanup-rules) and retained recovery containers before removing anything. A registered GPU runtime alone cannot prove a particular container can use a device.
+Reclaimable space is an estimate. Check [image cleanup rules](#/docs/local-tools/cleanup-rules) and retained recovery containers before removing anything.
 
 ## Trace a change
 
-[Activity](#/activity) combines recent Zentauri actions with matching Docker events. Docker event history depends on daemon retention. Compare the timestamp with [container logs](#/docs/logs). For actor information, result filters, CSV and retention, use the separate [audit log](#/docs/audit).
+[Activity](#/activity) combines recent Zentauri actions with matching Docker events. Global administrators can choose **Clear activity** and confirm **Clear all activity**. This resets the feed for this environment for everyone, including hidden events. Audit records and container logs remain available. Docker event history depends on daemon retention. Compare the timestamp with [container logs](#/docs/logs). For actor information, result filters, CSV and retention, use the separate [audit log](#/docs/audit).
 
 # external
 ## Which action do I need?
@@ -317,7 +412,9 @@ Open the test deployment's **Settings** and review **Remove stack**. Confirm tha
 # templates
 ## Install an app in one click
 
-Open **Tools → [App Store](#/app-store)** as a global administrator. Pick an app and check its suggested loopback port. **Install** starts a new stack immediately with its own named volumes. Choose **Customize** first if you need to change the stack name, host port, CPU or memory.
+Open **Tools → [App Store](#/app-store)** as a global administrator. Pick an app and check its suggested loopback port. **Install** starts a new stack with data under `/srv/zentauri/apps/<stack>/data`. MongoDB also stores configuration in `config`. Under **Customize**, select a different host directory or a Docker volume, change the image tag, address, port and restart policy, or supply environment variables.
+
+CPU and memory are unlimited by default unless host policy requires limits. Set either independently. Choose **Stack editor** to review the generated Compose file and attached environment before deployment. The editor keeps this draft in memory until you leave or reload.
 
 Wait for the result, save any generated password and open **Manage stack** to review startup. Use the displayed address on the Docker host. For MongoDB, authenticate as `root` against `admin`. For PostgreSQL use `postgres` for both the username and initial database. For Nginx, open the HTTP address to check the default site.
 
@@ -685,6 +782,7 @@ Browser sessions default to 12 hours. An administrator can adjust the lifetime, 
 | Lost game world | Restore the [game folder or volume backup](#/docs/game-servers/protect-a-saved-game) into separate storage before reconnecting the stack |
 | Lost server configuration | Recover a trusted [S3 configuration snapshot](#/docs/config-backup) |
 | Lost Zentauri data directory | Restore the [offline archive](#/docs/backup) |
+| Lost the home network certificate authority | Recover the [separate home identity](#/docs/backup/home-network-identity) or verify and trust the replacement CA |
 | Damaged database or bind-mounted data | Use the application's consistent backup or separate host backup |
 
 > Rolling back a container or stack does not undo writes to mounted storage or external databases. Preserve a copy of the current data before attempting recovery.
@@ -742,7 +840,7 @@ On an active manager, open **Swarm → Configs & secrets** if permitted. Choose 
 
 Local users can open [Settings → Personal API tokens](#/settings), enter a descriptive label and set an expiry. Copy the new credential once to a private credential store. Each local account can have up to ten active credentials valid for up to 90 days. Tokens inherit the owner's current permissions and survive restarts.
 
-Revoke unused tokens. Password resets and account removal also revoke them. Use a browser session to manage tokens. Bearer credentials cannot create more tokens or open the interactive console. Keep API credentials separate from browser cookies, metrics credentials and webhook URLs.
+Revoke unused tokens. Password resets and account removal also revoke them. Use a browser session to manage tokens. Bearer credentials cannot create more tokens, open the interactive console or manage [home network access](#/docs/network-access). Keep API credentials separate from browser cookies, metrics credentials and webhook URLs.
 
 ## Read inventory
 
@@ -811,9 +909,10 @@ Set these values on the service process. For a container, pass them explicitly t
 ## Core options
 
 # release
-## What to explore in 1.3.0
+## What to explore in 1.4.2
 
 - **[App Store](#/docs/templates)** installs nine common applications with generated credentials where needed.
+- **[Network access](#/docs/network-access)** connects a phone or laptop to the dashboard on a trusted home network.
 - **[Move to stack](#/docs/external/move-a-container-to-a-stack)** adds a standalone container to a managed stack or transfers a service between eligible stacks.
 
 - **[Game servers](#/docs/game-servers)** covers seven presets, player access, game files, scheduled backups and world recovery.
@@ -830,7 +929,7 @@ Set these values on the service process. For a container, pass them explicitly t
 - **Operate locally** with [image tools](#/docs/local-tools), the [network map](#/docs/networks), [volume archives](#/docs/storage) and [registry controls](#/docs/registry).
 - **Delegate access** through [Helpdesk and container restrictions](#/docs/accounts), teams and registry permissions.
 
-Zentauri runs as one service with [local storage](#/docs/operations/where-zentauri-keeps-data). Docker Engine and Compose are the primary targets. Existing Swarm managers and Kubernetes clusters have dedicated tools. Swarm initialization, disconnected edge agents and high availability are outside this release.
+The Linux Compose project starts a controller that creates the home network companion on demand. Each has [separate local storage](#/docs/operations/where-zentauri-keeps-data). Docker Engine and Compose are the primary targets. Existing Swarm managers and Kubernetes clusters have dedicated tools. Swarm initialization, disconnected edge agents and high availability are outside this release.
 
 ## Build from source
 
@@ -854,6 +953,10 @@ docker --context default ps --all
 ## An action is hidden or disabled
 
 Open [Permissions and policies](#/docs/accounts). Check the role, selected container IDs, maintenance mode and deployment policy. Protected resources and managed service containers have separate rules. A fresh container ID can require a new grant. Global administration does not override all server policies.
+
+## My phone cannot open Zentauri
+
+Open [Network access](#/settings/network-access) on the controller host. Check the saved network and the current HTTPS address. If the IP works and the name fails, check multicast DNS. If the browser rejects the certificate, verify the CA fingerprint before signing in. Follow [home access troubleshooting](#/docs/network-access/troubleshoot-a-connection).
 
 ## A service is running but unavailable
 

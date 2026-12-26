@@ -24,7 +24,7 @@ async function freePort(udp = false) {
 }
 
 // Isolated controller and Chromium session, shared by opt-in live Docker tests.
-async function withController(data, run) {
+async function withController(data, run, { appStorage = false } = {}) {
   let browser, server, packaged
   try {
     let origin, code
@@ -41,6 +41,7 @@ async function withController(data, run) {
         '--read-only',
         '--tmpfs',
         '/data:rw,noexec,nosuid,nodev,size=32m',
+        ...(appStorage ? ['-v', '/srv/zentauri/apps:/data/apps'] : []),
         '--tmpfs',
         '/tmp:rw,noexec,nosuid,nodev,size=32m',
         '--mount',

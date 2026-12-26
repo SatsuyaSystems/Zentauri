@@ -24,3 +24,11 @@ scripts/*
 !README.md
 !docs/
 !docs/*.md
+
+!ops/
+ops/*
+!ops/backend.conf
+!ops/local.conf
+!ops/home/
+ops/home/*
+!ops/home/*.py

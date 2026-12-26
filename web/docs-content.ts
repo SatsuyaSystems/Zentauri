@@ -92,7 +92,7 @@ const catalog: [number, string, string, string, string?][] = [
     0,
     'installation',
     'Install Zentauri',
-    'Start the 1.3.0 Compose service or the native Linux executable and create a local administrator.',
+    'Start the 1.4.2 Compose project or the native Linux executable and create a local administrator.',
     'install localhost port setup token login',
   ],
   [
@@ -286,9 +286,16 @@ const catalog: [number, string, string, string, string?][] = [
   ],
   [
     4,
+    'network-access',
+    'Network access at home',
+    'Connect a phone or laptop over HTTPS, verify the local CA and recover after an address or router change.',
+    'Settings home LAN Wi-Fi wifi local network private IPv4 DHCP gateway MAC subnet QR code phone tablet iPhone Android zentauri.local mDNS certificate fingerprint 8443',
+  ],
+  [
+    4,
     'https',
     'HTTPS gateway',
-    'Install the TLS overlay and choose whether to enable the OIDC proxy.',
+    'Compare home access with a fixed NGINX gateway and configure optional OIDC sign-in.',
     'nginx reverse proxy TLS HTTPS oauth2',
   ],
   [
@@ -413,7 +420,7 @@ const catalog: [number, string, string, string, string?][] = [
   [
     7,
     'release',
-    'Version 1.3.0',
+    'Version 1.4.2',
     'Review local workflows, important limits and how to build the bundled release.',
     'release version scope build',
   ],

@@ -41,9 +41,9 @@ Choose **Create image** on the container, enter an unused repository and tag and
 
 ### NVIDIA direct (GPU 0)
 
-For a Compose service, open **Stacks → Manage deployment → Configuration → Compose overrides → NVIDIA direct (GPU 0)**. Enter the service name from the base file, add the override, inspect the generated mappings and deploy when ready. Each replica of that service receives the GPU. Remove the override and redeploy to stop sharing it. Check for conflicting device or volume definitions before deployment.
+For a Compose service, open **Stacks → Manage deployment → Configuration → Compose overrides → Device override**. Enter the service name from the base file, add the override, inspect the generated mappings and deploy when ready. Each replica of that service receives the GPU. Remove the override and redeploy to stop sharing it. Check for conflicting device or volume definitions before deployment.
 
-For an external or Git-managed Compose service, open its container overview, expand **NVIDIA direct for this service** under **Deployment** and copy the override to a separate file alongside the existing Compose configuration. Include that file in the original deployment workflow. The copy action leaves the running project unchanged.
+For an external or Git-managed Compose service, open its container overview, expand **Compose device override** under **Deployment** and copy the override to a separate file alongside the existing Compose configuration. Include that file in the original deployment workflow. The copy action leaves the running project unchanged.
 
 Choose **Resources → GPU access → NVIDIA direct (GPU 0)** to give a trusted standalone container direct access to GPU 0 without an NVIDIA container runtime. This is an explicit choice (`gpu: "nvidia-direct"`). Zentauri never switches to direct access automatically.
 

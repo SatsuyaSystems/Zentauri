@@ -104,6 +104,10 @@ class BackupTest(unittest.TestCase):
         self.cli("create", self.target, self.root / "again.tar.gz")
 
     def test_game_worlds_are_never_walked_or_archived(self):
+        for name in ("apps", "network"):
+            (self.state / name).mkdir()
+            (self.state / name / "private").write_bytes(os.urandom(96))
+            os.mkfifo(self.state / name / "unreadable")
         game = self.state / "games" / "example-world"
         game.mkdir(parents=True)
         world = game / "level.dat"
@@ -130,6 +134,8 @@ class BackupTest(unittest.TestCase):
                     self.assertFalse(any(Path(name).is_relative_to(backup.ROOT + "/games")
                                          for name in archive.getnames()))
                 backup.restore(output, restored)
+                self.assertFalse((restored / "network").exists())
+                self.assertFalse((restored / "apps").exists())
                 self.assertFalse((restored / "games").exists())
                 self.assertFalse((restored / "game-archives").exists())
                 self.assertEqual((restored / "game-schedules.json").read_text(), "[]")
@@ -144,6 +150,8 @@ class BackupTest(unittest.TestCase):
 
     def test_restore_refuses_reserved_game_tree(self):
         for name, kind in [("games", tarfile.DIRTYPE), ("games", tarfile.REGTYPE),
+                           ("network/identity/issuer.pem", tarfile.REGTYPE),
+                           ("apps/my-db/data", tarfile.REGTYPE),
                            ("games/old-world/data", tarfile.REGTYPE),
                            ("game-archives/index.json", tarfile.REGTYPE)]:
             self.craft(backup.ROOT + "/" + name, kind)

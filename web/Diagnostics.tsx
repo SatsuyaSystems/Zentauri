@@ -264,7 +264,7 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
                 Devices:
                   h?.Devices?.map((d) => d.PathInContainer + ' (' + d.CgroupPermissions + ')').join(', ') ||
                   'None',
-                'GPU / device requests':
+                'Device requests':
                   h?.DeviceRequests?.map(
                     (d) =>
                       (d.Driver || 'Auto') +
@@ -1247,11 +1247,6 @@ export function HostPage({ data, call, demo }: { data: Snapshot; call: Call; dem
               Kernel: h.kernel,
               Processors: h.cpus,
               Memory: h.memory ? bytes(h.memory) : 'Unavailable',
-              'NVIDIA runtime': (
-                <span title="Direct GPU mappings can also be configured per container or Compose service. Check the device list in Overview.">
-                  {h.nvidiaRuntime ? 'Registered' : 'Not reported'}
-                </span>
-              ),
             }}
           />
         </section>

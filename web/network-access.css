@@ -1,0 +1,270 @@
+.network-entry {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding: var(--panel-y) var(--panel-x);
+}
+.network-entry:hover {
+  background: #19171f;
+  border-color: #5b447e;
+}
+.network-entry .app-icon {
+  flex-basis: 42px;
+  height: 42px;
+  background: #271d3a;
+  border-radius: 11px;
+}
+.network-entry .app-icon svg.lucide,
+.network-entry > svg.lucide,
+.network-access h2 svg {
+  color: #b896ff;
+}
+.network-entry > svg.lucide {
+  margin-left: auto;
+}
+.network-entry strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.network-access {
+  container: network-access / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.network-layout,
+.network-devices {
+  display: grid;
+  align-items: start;
+  gap: var(--gap);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.network-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.network-access button {
+  white-space: normal;
+}
+.network-settings {
+  gap: 0;
+}
+.network-settings .panel-head {
+  border-bottom: 1px solid var(--hair);
+  padding-block: var(--panel-y);
+}
+.network-settings .pad {
+  gap: 18px;
+}
+.network-settings input[aria-invalid='true'] {
+  border-color: #ad5364;
+}
+.network-settings input[aria-invalid='true'] + small {
+  color: #ffaabb;
+}
+.network-settings :is(input, select):disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.network-details {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  overflow-wrap: anywhere;
+}
+.network-details small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.network-details small svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.network-details span,
+.network-renew p {
+  font-size: 13px;
+}
+.network-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(115px, 1fr);
+  gap: 14px;
+}
+.network-trust {
+  background: #1b1723;
+  border: 1px solid #392e4e;
+  padding: 14px;
+  border-radius: 10px;
+}
+.network-trust p {
+  margin-top: 6px;
+  padding-left: 24px;
+}
+.network-actions,
+.network-buttons,
+.network-renew {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.network-actions,
+.network-renew {
+  border-top: 1px solid var(--hair);
+}
+.network-actions {
+  justify-content: flex-end;
+  padding: var(--panel-y) var(--panel-x);
+}
+.network-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 20px;
+}
+.network-steps li {
+  font-size: 13px;
+  padding-inline-start: 4px;
+  line-height: 1.6;
+}
+.network-steps li::marker {
+  font-weight: 600;
+  color: var(--primary);
+}
+.network-connection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panel-x);
+  justify-content: center;
+  align-items: center;
+}
+.network-connection > .col {
+  flex: 1 1 200px;
+  gap: 14px;
+  align-items: flex-start;
+}
+.network-connection img {
+  background: white;
+  padding: 6px;
+  border-radius: 10px;
+  width: min(100%, 184px);
+  height: auto;
+  image-rendering: pixelated;
+}
+.network-options {
+  display: flex;
+  padding: 3px;
+  background: #0c0c11;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  gap: 3px;
+}
+.network-options button {
+  flex: 1 1 auto;
+  padding: 0 12px;
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.network-options button:hover {
+  color: white;
+}
+.network-options [aria-pressed='true'] {
+  background: #2d2141;
+  border-color: #513970;
+  color: #d3baff;
+}
+.network-url {
+  font-weight: 560;
+  color: #c3a9ff;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.network-url:hover {
+  text-decoration: underline;
+}
+.network-fingerprint {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #101015;
+}
+.network-fingerprint code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.network-access .network-copy {
+  align-self: flex-start;
+  justify-self: start;
+  min-height: 30px;
+  color: #c3a9ff;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.network-access .network-copy:hover {
+  color: white;
+}
+.network-renew {
+  padding-top: var(--panel-y);
+  justify-content: space-between;
+}
+.network-renew time {
+  white-space: nowrap;
+}
+@container network-access (min-width: 881px) {
+  .network-devices {
+    display: contents;
+  }
+  .network-connect {
+    align-self: stretch;
+  }
+  .network-connection {
+    flex: 1;
+  }
+  .network-layout .network-certificate {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px var(--gap);
+  }
+  .network-certificate > :is(h2, .network-renew) {
+    grid-column: 1 / -1;
+  }
+  .network-fingerprint {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+}
+@container network-access (max-width: 880px) {
+  .network-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container network-access (max-width: 460px) {
+  .network-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .network-settings .panel-head button,
+  .network-actions button,
+  .network-buttons button,
+  .network-renew > button {
+    flex: 1 1 100%;
+  }
+  .network-buttons {
+    width: 100%;
+  }
+  .network-connection > .col {
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .network-connection .network-copy {
+    align-self: center;
+  }
+}

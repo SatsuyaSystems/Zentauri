@@ -1,11 +1,12 @@
 services:
   zentauri:
-    image: zentauri:1.3.0
+    image: zentauri:1.4.2
     pull_policy: never
     build: .
     ports:
       - "127.0.0.1:7878:7878"
     environment:
+      ZENTAURI_MANAGE_HOME: "1"
       ZENTAURI_LOCAL_VAULT: "1"
       ZENTAURI_MONITOR_CONTEXTS: ${ZENTAURI_MONITOR_CONTEXTS-default}
       ZENTAURI_MAINTENANCE: ${ZENTAURI_MAINTENANCE:-0}
@@ -15,6 +16,9 @@ services:
       ZENTAURI_REQUIRE_LIMITS: ${ZENTAURI_REQUIRE_LIMITS:-0}
       ZENTAURI_RESTRICT_COMPOSE: ${ZENTAURI_RESTRICT_COMPOSE:-0}
     volumes:
+      - type: bind
+        source: ${ZENTAURI_HOME_DIR:-/srv/zentauri/network}/control
+        target: /run/zentauri-home
       - type: bind
         source: /srv/zentauri
         target: /data
@@ -30,6 +34,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=128m
+      # Only the companion mounts the TLS identity.
+      - /data/network:ro,noexec,nosuid,nodev,size=64k,mode=000
     stop_grace_period: 12m
     pids_limit: 512
     logging:

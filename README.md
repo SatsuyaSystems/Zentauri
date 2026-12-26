@@ -1,6 +1,6 @@
 # Zentauri
 
-Manage Docker containers, Compose stacks and game servers from a self-hosted web interface. Zentauri uses a Rust and Axum backend, an English React interface and the Docker CLI. One service runs the UI and API. Embedded SQLite stores the activity timeline. Files on the host hold the rest of the application state.
+Manage Docker containers, Compose stacks and game servers from a self-hosted web interface. A Rust and Axum controller serves the English React interface and API and uses the Docker CLI. The Linux Compose project includes a companion for optional home network access. Embedded SQLite stores the activity timeline. Files on the host hold the rest of the application state.
 
 [Install with Docker Compose](#run-with-docker-compose) · [Test coverage](docs/testing.md) · [Operations](docs/operations.md) · [Backup and recovery](docs/backup.md)
 
@@ -13,6 +13,7 @@ Manage Docker containers, Compose stacks and game servers from a self-hosted web
 - [Move a container](docs/external.md#move-a-container-to-a-stack) into a managed Compose stack or transfer it between eligible stacks.
 - Create [game servers](#host-a-game) from seven presets. Browse game files and schedule backups for each persistent world.
 - Manage access for users and teams, inspect changes in the audit log and apply deployment policies.
+- Connect a phone or laptop over [home network HTTPS](docs/https.md#home-network-access) with a local name and a QR code.
 - Open **Help & docs** in the sidebar for the searchable offline manual.
 
 ![Choose an app, review its local port and install it from the Zentauri App Store](docs/screenshots/app-store.png)
@@ -54,13 +55,34 @@ docker compose up --no-build -d --wait
 docker compose exec -T zentauri cat /data/setup-token
 ```
 
-Skip the build if the tested `zentauri:1.3.0` image is already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The container's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
+Skip the build if the required images for `zentauri:1.4.2` are already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The controller's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
 
-**Access to the Docker socket grants extensive control of the host.** Use a dedicated machine or a trusted administrative network. Keep the listener private, terminate HTTPS at a trusted reverse proxy for remote access, preserve the original Host and Origin headers, and set `ZENTAURI_SECURE_COOKIE=1` under HTTPS. Never expose the Docker daemon on an unauthenticated TCP port. Use trusted administrators, reviewed repositories and separate engines for workloads that require isolation. Follow the [Docker daemon security guidance](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
+**Access to the Docker socket grants extensive control of the host.** Only the `zentauri` controller receives this socket. Fresh installs run only the controller. Saving an enabled home network creates a protected `home` container using Linux host networking. Saving **Disabled** removes it and preserves settings and certificates. Keep the controller private. Never expose the Docker daemon on an unauthenticated TCP port. Use trusted administrators, reviewed repositories and separate engines for workloads that require isolation. Follow the [Docker daemon security guidance](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
+
+### Publish the dashboard on a server
+
+Set the host binding directly in [compose.yaml](compose.yaml) under `services.zentauri.ports`. The default `127.0.0.1:7878:7878` keeps HTTP local. To publish on **all IPv4 interfaces** on an isolated management network, replace that single entry with the following mapping.
+
+```yaml
+ports:
+  - "0.0.0.0:7878:7878"
+```
+
+Run `docker compose config --quiet` and `docker compose up --no-build -d --wait zentauri`. Connect to the server's real address. **Port 7878 serves unencrypted HTTP.** Restrict access before publishing it. For remote administration use an SSH tunnel or the [HTTPS gateway](docs/https.md#https). See [host address and port](docs/operations.md#choose-the-host-address-and-port) for single-interface bindings, verification and rollback.
+
+## Open Zentauri on another device
+
+1. On the Docker host, sign in as a global administrator and open [Settings → Network access](http://127.0.0.1:7878/#/settings/network-access).
+2. Verify the detected home network and save it as trusted. The default HTTPS address is `https://zentauri.local:8443`. Keep the local tab open for recovery.
+3. Follow the [home network guide](docs/https.md#home-network-access) to verify and install the public CA certificate on the second device. Scan the address QR code or use the displayed IP address. Sign in only after the browser verifies HTTPS.
+
+With the default port mapping, the controller stays at `http://127.0.0.1:7878` on the host. Home access follows IP changes within the trusted network and stops when the network no longer matches. Keep the HTTPS port off the public internet. The private certificate authority and home settings live separately under `/srv/zentauri/network`. Follow [network identity backup](docs/backup.md#home-network-identity) to preserve trust across recovery.
 
 For a dedicated HTTPS gateway and an optional OIDC sign-in page, follow the [HTTPS deployment guide](docs/https.md). The overlays require site-specific certificates and credentials. [Provider profiles](docs/providers.md) cover Keycloak, Microsoft Entra ID and Okta.
 
-## Local tools in 1.3.0
+## Local tools in 1.4.2
+
+The [App Store](docs/stack-v1.md#install-an-app-in-one-click) stores new app data in `/srv/zentauri/apps/<stack>/data` by default. Choose **Customize** for another host directory or an explicit Docker volume. CPU and memory are unlimited unless set or required by policy. **Stack editor** opens the selected app with your choices and a separate environment file.
 
 Start with [daily operations](docs/local-v1.md) for diagnostic workflows, ID-based history, port checks, notifications and automatic updates. Configure [Docker tools](docs/docker-v1.md), [stack sources](docs/stack-v1.md) and [access rules](docs/access-v1.md) separately.
 
@@ -70,6 +92,7 @@ See the [local Docker guide](docs/local-tools.md) for the terminal, merged logs,
 
 | Task | Where to start |
 | --- | --- |
+| Connect a phone or laptop on the home network | [Settings → Network access](http://127.0.0.1:7878/#/settings/network-access) |
 | Install an app with its own persistent storage | [Tools → App Store](http://127.0.0.1:7878/#/app-store) |
 | Create a game server, manage files or restore a world | [Tools → Game servers](http://127.0.0.1:7878/#/game-servers) |
 | Pull a public image or connect an account | [Registries](http://127.0.0.1:7878/#/registries) |
@@ -108,7 +131,7 @@ Use **Backups** to create, schedule, verify and download game archives. A restor
 - **Stacks** discovers Compose projects by label. Manage an existing project or its individual services directly. You can also import a matching Compose file without restarting containers. To create a stack, use the editor, an Nginx or Redis template, or a public or [private HTTPS Git repository](docs/git.md). Zentauri retains up to 20 successful revision records for each managed stack.
 - **Images**, **Volumes**, **Networks** and **Registries** manage Docker resources. A tag check compares digests on demand or on an opt-in schedule. See the [image update guide](docs/images.md). Docker registry credentials are shared through the server CLI across contexts. Configure a Docker credential helper. Users who can pull or run images may be able to use those credentials.
 - **[Swarm](docs/swarm.md)** lists manager and worker nodes, services and task placement. On an unrestricted manager administrators can adjust replicas, force an update or roll back a service. Single-node managers also support creating services, changing images and removing services. Config and secret controls require an active manager.
-- **Activity** combines Zentauri activity with up to 100 recent matching Docker events from the past day, subject to the daemon's event retention. **Audit log** separately records application actions and supports filters, CSV export and optional local syslog forwarding. See [audit retention and delivery](docs/audit.md).
+- **Activity** combines Zentauri activity with up to 100 recent matching Docker events from the past day, subject to the daemon's event retention. Global administrators can use **Clear activity** to reset the shared feed for the current environment while preserving the audit log and Docker logs. **Audit log** separately records application actions and supports filters, CSV export and optional local syslog forwarding. See [audit retention and delivery](docs/audit.md).
 - **Ctrl+K** or **⌘ K** opens resource search. Escape closes a dialog or menu.
 
 ## Access and identity
@@ -136,12 +159,13 @@ A rollback restores the selected files, disables polling and revokes the webhook
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `ZENTAURI_BIND` | `127.0.0.1:7878` | HTTP listen address. The Compose example publishes only on host loopback. |
+| `ZENTAURI_BIND` | `127.0.0.1:7878` | Controller HTTP listen address. The image already listens on all container interfaces. Set host publication in the Compose ports list. |
+| `ZENTAURI_HOME_DIR` | `/srv/zentauri/network` | Compose host directory for the home companion's network settings and private certificate authority. The default Compose file masks the network directory inside the controller. Keep its private identity out of workload mounts. |
 | `ZENTAURI_DATA` | `.zentauri` for native runs, `/data` in the image | Private directory for access records, audit history, deployment files and setup code |
 | `ZENTAURI_LOCAL_VAULT` | `0`, Compose uses `1` | Generate a private installation key inside the data directory on first initialization |
 | `ZENTAURI_KEY_FILE` | unset | Absolute external file containing 32 raw key bytes, takes precedence over local key selection |
 | `ZENTAURI_BROWSE_ROOT` | unset | One operator-approved directory for read-only file access |
-| `ZENTAURI_SECURE_COOKIE` | `0` | Set to `1` for HTTPS |
+| `ZENTAURI_SECURE_COOKIE` | `0` | Set to `1` when serving the controller exclusively behind a dedicated HTTPS gateway. Leave the base Compose setting unchanged for home access. |
 | `ZENTAURI_MAINTENANCE` | `0` | Allow local sign-in and review of restored data while blocking resource changes and automatic jobs |
 | `ZENTAURI_MONITOR_CONTEXTS` | unset, Compose uses `default` | Explicit Docker contexts for unattended sampling and health alerts |
 | `ZENTAURI_METRICS_TOKEN_FILE` | unset | Enable bearer-protected Prometheus metrics |
@@ -195,4 +219,4 @@ See the [local release results](docs/verification.md) and [verification commands
 
 ## Current scope
 
-Zentauri runs as one service with a private data directory. It uses embedded SQLite for timeline data and files for configuration, so there is no separate database service to run. Docker Engine and Compose are the primary targets. Existing Swarm services and Kubernetes clusters have the controls described in their guides. The optional Omni integration targets new Talos clusters only. Swarm initialization, disconnected edge agents, high availability and separate AI agent products are outside this release. The service has not been independently security-audited. Review the [Portainer feature overview](https://www.portainer.io/features) when comparing enterprise coverage.
+Run one controller per private data directory. Zentauri uses embedded SQLite for timeline data and files for configuration, so there is no separate database service to run. Docker Engine and Compose are the primary targets. Existing Swarm services and Kubernetes clusters have the controls described in their guides. The optional Omni integration targets new Talos clusters only. Swarm initialization, disconnected edge agents, high availability and separate AI agent products are outside this release. The service has not been independently security-audited. Review the [Portainer feature overview](https://www.portainer.io/features) when comparing enterprise coverage.

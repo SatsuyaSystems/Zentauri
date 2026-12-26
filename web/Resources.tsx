@@ -90,6 +90,7 @@ export const creates: Record<string, [string, string, string]> = {
   Registries: ['registry.login', 'Registry', 'Connect registry'],
 }
 export interface DialogState {
+  appDraft?: import('./quickInstall').EditorDraft
   op: string
   name?: string
   imageId?: string
@@ -897,19 +898,13 @@ export function ResourceView({
         close={close}
       />
     )
-  if (op.startsWith('local.') || (['network.create', 'volume.create'].includes(op) && props.advanced))
+  if (op.startsWith('local.'))
     return (
       <LocalDialog
         readOnly={!props.advanced}
         registryPolicy={props.session?.registries}
         {...{ data, open, call, context, close, done }}
-        dialog={
-          op === 'network.create'
-            ? { op: 'local.network' }
-            : op === 'volume.create'
-              ? { op: 'local.volume' }
-              : dialog
-        }
+        dialog={dialog}
       />
     )
   if (
@@ -943,6 +938,8 @@ export function ResourceView({
     return (
       <Suspense fallback={<Loading />}>
         <Deployment
+          appDraft={dialog.appDraft}
+          limits={props.limits}
           open={open}
           global={global}
           members={data.containers.filter((c) => c.stack === name)}
@@ -976,7 +973,8 @@ export function ResourceView({
   if (op === 'detail' && c) {
     const running = c.state === 'running'
     const override =
-      props.advanced && c.stack && c.service && !c.protected && !c.oneOff && gpuOverride(c.service)
+      props.advanced && c.stack && c.service && !c.protected && !c.oneOff &&
+      !data.deployments.some((d) => d.name === c.stack && d.source === 'editor') && gpuOverride(c.service)
     const icons = [LayoutDashboard, FileText, ChartSpline, Code2, TerminalIcon, Cable]
     const source = localImage(c, data)
     const showTracking = !c.zentauri && !c.protected && !data.deployments.some((d) => d.name === c.stack)
@@ -1171,7 +1169,7 @@ export function ResourceView({
                   )}
                   {override && (
                     <details className="container-gpu">
-                      <summary>NVIDIA direct for this service</summary>
+                      <summary>Compose device override</summary>
                       <p>
                         Use this override with the original Compose file. It passes GPU 0 and read-only NVIDIA
                         driver files to every replica of <strong>{c.service}</strong>. Requires a compatible
@@ -1182,11 +1180,6 @@ export function ResourceView({
                         <CopyText text={override} />
                       </div>
                       <pre>{override}</pre>
-                      {data.deployments.some((d) => d.name === c.stack && d.source === 'editor') && (
-                        <button onClick={() => open({ op: 'deploy.save', name: c.stack })}>
-                          Manage deployment
-                        </button>
-                      )}
                     </details>
                   )}
                 </section>

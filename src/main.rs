@@ -8,6 +8,7 @@ mod directory;
 mod engine;
 mod enrollment;
 mod governance;
+mod home;
 mod integrations;
 mod kube;
 #[cfg(test)]
@@ -714,6 +715,9 @@ fn allowed(profile: &Value, r: &Request, git_only: bool) -> bool {
     if matches!(r.op.as_str(), "account.settings" | "account.oauth") {
         return profile["admin"] == true;
     }
+    if r.op.starts_with("home.") {
+        return profile["admin"] == true && home::known(&r.op);
+    }
     if let Some(permitted) = access::sharing::authorization(profile, r, git_only) {
         return permitted;
     }
@@ -752,8 +756,9 @@ fn allowed(profile: &Value, r: &Request, git_only: bool) -> bool {
 
         "deploy.catalog" | "deploy.revision" => root,
         "deploy.compare" => root && !git_only,
-        "audit.list" | "audit.clear" | "user.list" | "user.save" | "user.remove" | "team.save"
-        | "team.remove" | "registry.login" | "registry.logout" | "image.check" => root,
+        "audit.list" | "audit.clear" | "activity.clear" | "user.list" | "user.save"
+        | "user.remove" | "team.save" | "team.remove" | "registry.login" | "registry.logout"
+        | "image.check" => root,
         "group.save" | "group.remove" => root,
         "governance.list" | "governance.preview" | "governance.save" | "governance.scan"
         | "governance.pause" | "governance.remove" => root,
@@ -810,6 +815,17 @@ fn allowed(profile: &Value, r: &Request, git_only: bool) -> bool {
 }
 
 // Prefer attributed application events to equivalent Docker notifications.
+fn activity_visible(event: &Value, since: i64) -> bool {
+    event["op"] != "activity.clear"
+        && (since == 0
+            || event["atMicros"].as_i64().unwrap_or_else(|| {
+                event["time"]
+                    .as_i64()
+                    .unwrap_or_default()
+                    .saturating_mul(1_000_000)
+            }) > since)
+}
+
 fn merge_events(data: &mut Value, external: &Value) {
     let names: std::collections::HashMap<String, String> = data["containers"]
         .as_array()
@@ -871,6 +887,16 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
             .await;
     }
     let kind = op.split('.').next().unwrap_or_default();
+    if matches!(op.as_str(), "home.status" | "home.scan") && global {
+        return home::action(op, args).await;
+    }
+    if op == "activity.clear" && global {
+        if args != &json!({"confirm":true}) {
+            return Err("Confirm clearing this environment’s activity.".into());
+        }
+        let ctx = context.clone();
+        return app.access(move |a| a.clear_activity(&ctx)).await;
+    }
     if kind == "studio" && global {
         return studio::action(app, context, op, args).await;
     }
@@ -1040,12 +1066,14 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
             global || user["grants"][context] == "admin",
         );
         let ctx = context.clone();
-        data["events"] = app
+        let (events, since) = app
             .access(move |a| {
+                let since = a.activity_since(&ctx);
                 let audit = a.manage("audit.list", &Value::Null)?;
                 let mut events = vec![];
                 for event in audit["events"].as_array().into_iter().flatten() {
                     if event["context"] == ctx
+                        && activity_visible(event, since)
                         && (global || !field(event, "op").starts_with("registry."))
                         && !matches!(
                             field(event, "op"),
@@ -1067,14 +1095,18 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
                         }
                     }
                 }
-                Ok::<_, String>(Value::Array(events))
+                Ok::<_, String>((Value::Array(events), since))
             })
             .await?;
-        let external = data
+        data["events"] = events;
+        let mut external = data
             .as_object_mut()
             .unwrap()
             .remove("dockerEvents")
             .unwrap_or_default();
+        if let Some(rows) = external.as_array_mut() {
+            rows.retain(|event| activity_visible(event, since));
+        }
         merge_events(&mut data, &external);
         return Ok(data);
     }
@@ -1149,9 +1181,12 @@ async fn action(
     if !trusted(&headers) {
         return denied();
     }
-    if r.op.starts_with("studio.")
+    if (r.op.starts_with("studio.") || r.op.starts_with("home."))
         && (headers.contains_key(header::AUTHORIZATION) || token(&headers).is_empty())
     {
+        return denied();
+    }
+    if r.op.starts_with("home.") && !home::known(&r.op) {
         return denied();
     }
     let Some(user) = app.user(&headers).await else {
@@ -1168,7 +1203,11 @@ async fn action(
     } else {
         Value::Null
     };
-    let target = if r.op.starts_with("storage.game") {
+    // Home access is a host setting. Never copy client-provided network
+    // names, credentials or Docker context strings into action receipts.
+    let target = if home::known(&r.op) {
+        ""
+    } else if r.op.starts_with("storage.game") {
         r.args["container"]
             .as_str()
             .filter(|id| engine::full_id(id))
@@ -1201,7 +1240,7 @@ async fn action(
         &r.context
     } else if matches!(
         r.op.split('.').next(),
-        Some("user" | "team" | "group" | "audit" | "registry" | "governance" | "omni")
+        Some("user" | "team" | "group" | "audit" | "registry" | "governance" | "omni" | "home")
     ) {
         ""
     } else {
@@ -1217,6 +1256,7 @@ async fn action(
                 | "deploy.credentialSave"
                 | "deploy.credentialRemove"
                 | "audit.clear"
+                | "activity.clear"
                 | "registry.profileSave"
                 | "registry.profileRemove"
         ) && (headers.contains_key(header::AUTHORIZATION) || token(&headers).is_empty()))
@@ -1225,7 +1265,9 @@ async fn action(
         || !allowed(&user, &r, app.git_only)
         || !app.registry_permitted(&user, &r).await
     {
-        app.log(actor, &r.op, ctx, target, false, &ip).await;
+        if !matches!(r.op.as_str(), "home.status" | "home.scan") {
+            app.log(actor, &r.op, ctx, target, false, &ip).await;
+        }
         return denied();
     }
     if r.op == "deploy.progress" {
@@ -1252,6 +1294,8 @@ async fn action(
             r.op.as_str(),
             "snapshot"
                 | "fleet.summary"
+                | "home.status"
+                | "home.scan"
                 | "scope.list"
                 | "account.status"
                 | "resource.list"
@@ -1295,6 +1339,16 @@ async fn action(
             StatusCode::LOCKED,
             "Maintenance mode is active. Changes are disabled.",
         );
+    }
+    if matches!(r.op.as_str(), "home.save" | "home.renew") {
+        return match home::commit(app, r, actor.to_owned(), ip).await {
+            Ok(Ok(value)) => Json(value).into_response(),
+            Ok(Err(message)) => fail(StatusCode::BAD_REQUEST, &message),
+            Err(_) => fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Home access update interrupted. Refresh the status before trying again.",
+            ),
+        };
     }
     // Keep approved deployments and their audit records alive across navigation.
     if matches!(
@@ -1362,6 +1416,8 @@ async fn action(
                 | "studio.history"
                 | "studio.status"
                 | "studio.filter"
+                | "home.status"
+                | "home.scan"
                 | "host.usage"
                 | "container.stats"
                 | "deploy.readiness"
@@ -1536,6 +1592,7 @@ async fn main() -> Result<(), String> {
             );
         }
     });
+    tokio::spawn(home::sync("startup"));
     let service = axum::serve(
         listener,
         router(app).into_make_service_with_connect_info::<SocketAddr>(),
@@ -1554,6 +1611,7 @@ async fn main() -> Result<(), String> {
             return serving.await.map_err(|e|e.to_string());
         }
     }
+    home::sync("shutdown").await;
     background.await.map_err(|e| e.to_string())
 }
 

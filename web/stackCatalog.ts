@@ -59,7 +59,7 @@ const apps = [
     port: 3306,
     target: 3306,
     path: '/var/lib/mysql',
-    summary: 'SQL database · dedicated data volume and a new root password',
+    summary: 'SQL database · persistent data and a new root password',
     secret: 'MARIADB_ROOT_PASSWORD',
   },
   {
@@ -94,6 +94,7 @@ const apps = [
     summary: 'Service monitoring · finish account setup at first launch',
   },
 ] as const
+export const appDirectory = (name: string) => '/srv/zentauri/apps/' + name
 export const catalog = apps
 export type BuiltIn = (typeof apps)[number]
 
@@ -103,8 +104,8 @@ export function generateTemplate(
   port: number,
   path: string,
   variables: { key: string; value: string }[],
-  settings?: { cpus: number; memory: number },
-  install?: { volumeId: string },
+  settings?: { cpus?: number; memory?: number; tag?: string; address?: string; restart?: string },
+  install?: { volumeId: string; bind?: boolean },
 ) {
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('Choose a host port between 1 and 65535.')
@@ -126,19 +127,21 @@ export function generateTemplate(
     names.add(key)
     env.push(key + "='" + value + "'")
   }
+  const { cpus, memory, tag, address = '127.0.0.1', restart = 'unless-stopped' } = settings || {}
+  if (cpus !== undefined && (!Number.isFinite(cpus) || cpus < 0.01 || cpus > 64))
+    throw new Error('Choose a CPU limit between 0.01 and 64.')
+  if (memory !== undefined && (!Number.isInteger(memory) || memory < 32 || memory > 65536))
+    throw new Error('Choose a memory limit between 32 and 65536 MiB.')
+  if (tag !== undefined && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/.test(tag))
+    throw new Error('Choose a valid image tag.')
   if (
-    settings &&
-    (!Number.isFinite(settings.cpus) ||
-      settings.cpus < 0.01 ||
-      settings.cpus > 64 ||
-      !Number.isInteger(settings.memory) ||
-      settings.memory < 32 ||
-      settings.memory > 65536)
+    !['127.0.0.1', '0.0.0.0'].includes(address) ||
+    !['unless-stopped', 'always', 'on-failure', 'no'].includes(restart)
   )
-    throw new Error('Choose a CPU limit between 0.01 and 64 and memory between 32 and 65536 MiB.')
+    throw new Error('Choose a valid bind address and restart policy.')
   if ('secret' in app) names.add(app.secret)
-  if (install && (path || !/^[a-f0-9]{16}$/.test(install.volumeId)))
-    throw new Error('Quick installs require a fresh Docker volume.')
+  if (install && (!!path !== !!install.bind || !/^[a-f0-9]{16}$/.test(install.volumeId)))
+    throw new Error('Select a new Docker volume or an existing host directory.')
   const web = app.name === 'Nginx'
   const data = install ? 'data_' + install.volumeId : 'data'
   const config = install && app.name === 'MongoDB' ? 'config_' + install.volumeId : ''
@@ -152,7 +155,14 @@ export function generateTemplate(
     ? { type: 'bind', source: path, target: app.path, read_only: web, bind: { create_host_path: false } }
     : { type: 'volume', source: data, target: app.path, ...(web ? { read_only: true } : {}) }
   const mounts = web && !path && !install ? [] : [mount]
-  if (config) mounts.push({ type: 'volume', source: config, target: '/data/configdb' })
+  if (app.name === 'MongoDB' && path && path.endsWith('/data')) {
+    mounts.push({
+      type: 'bind',
+      source: path.slice(0, -4) + 'config',
+      target: '/data/configdb',
+      bind: { create_host_path: false },
+    })
+  } else if (config) mounts.push({ type: 'volume', source: config, target: '/data/configdb' })
   const cache = app.name === 'Redis' || app.name === 'Valkey' ? app.name.toLowerCase() : ''
   let command: string[] | undefined
   if (cache) {
@@ -177,16 +187,13 @@ export function generateTemplate(
   if (app.name === 'MongoDB' && !names.has('MONGO_INITDB_ROOT_USERNAME'))
     environment.MONGO_INITDB_ROOT_USERNAME = 'root'
   const service = {
-    image: app.image,
-    restart: 'unless-stopped',
-    ports: ['127.0.0.1:' + port + ':' + app.target],
+    image: tag ? app.image.split(':')[0] + ':' + tag : app.image,
+    restart,
+    ports: [address + ':' + port + ':' + app.target],
     ...(mounts.length ? { volumes: mounts } : {}),
     ...(command ? { command } : {}),
-    ...(settings
-      ? { cpus: String(settings.cpus), mem_limit: settings.memory + 'm' }
-      : app.name !== 'Ollama'
-        ? { cpus: '0.5', mem_limit: '512m' }
-        : {}),
+    ...(cpus !== undefined ? { cpus: String(cpus) } : {}),
+    ...(memory !== undefined ? { mem_limit: memory + 'm' } : {}),
     ...(names.size ? { environment } : {}),
   }
   return {
@@ -194,7 +201,9 @@ export function generateTemplate(
     yaml: JSON.stringify(
       {
         services: { [app.service]: service },
-        ...(!path && mounts.length ? { volumes: { [data]: {}, ...(config ? { [config]: {} } : {}) } } : {}),
+        ...(mounts.some((m) => m.type === 'volume')
+          ? { volumes: { ...(!path ? { [data]: {} } : {}), ...(config ? { [config]: {} } : {}) } }
+          : {}),
       },
       null,
       2,

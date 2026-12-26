@@ -40,6 +40,8 @@ async function test() {
     await page.goto(origin + '/#/docs')
     const guides = page.locator('#zd-topics a[href^="#/docs/"]')
     await guides.first().waitFor({ state: 'attached' })
+    if (/^zentauri:\d+\.\d+\.\d+$/.test(image))
+      assert.equal((await page.locator('.zd-version').textContent()).trim(), 'v' + image.split(':')[1])
     const topics = await guides.evaluateAll((links) => links.map((a) => [a.hash, a.innerText.trim()]))
     assert(topics.length >= 48)
     for (const width of [1366, 320]) {

@@ -484,6 +484,7 @@ function Editor({
   const [history, showHistory] = useState(false)
   const [backupVolumes, setBackupVolumes] = useState(false)
   const [modified, markModified] = useState(false)
+  const [gpuOpen, setGpuOpen] = useState<boolean>()
   const navigation = useStackNavigation(modified || busy, busy, {
     title: busy ? 'Container operation in progress' : 'Discard container settings?',
     message: busy
@@ -1028,8 +1029,9 @@ function Editor({
                           limit. Shared memory sets the size of /dev/shm.
                         </small>
                       </div>
-                      <div className="wl-group">
-                        <h3>GPU access</h3>
+                      <details className="wl-gpu" open={gpuOpen ?? !!gpu} onToggle={(e) => setGpuOpen(e.currentTarget.open)}>
+                        <summary>GPU access{gpu ? ' · Configured' : ''}</summary>
+                        {(gpuOpen ?? !!gpu) && <div className="wl-group">
                         <div className="wl-presets" role="group" aria-label="GPU presets">
                           {presets.map(({ label, value }) => (
                             <button
@@ -1067,13 +1069,12 @@ function Editor({
                             </details>
                           ) : (
                             <small>
-                              Choose All GPUs to share every GPU, or enter a count or device IDs such as
-                              device=0,1. These requests require a Docker GPU runtime or CDI. NVIDIA direct
-                              shares GPU 0 on compatible Linux hosts without that runtime.
+                              Select a count or device IDs using the Docker GPU runtime or CDI.
                             </small>
                           )}
                         </div>
-                      </div>
+                      </div>}
+                      </details>
                       <div className="wl-field">
                         {input('devices', 'Host devices', '/dev/video0:/dev/video0:rw', true)}
                         <small>

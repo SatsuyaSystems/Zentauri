@@ -91,10 +91,10 @@ export function StackInputs({ files, overrides, env, git, busy, patch, fail, gpu
       </p>
       {!git && gpuServices && (
         <details className="stack-gpu">
-          <summary>NVIDIA direct (GPU 0)</summary>
+          <summary>Device override</summary>
           <div className="col">
             <p className="muted">
-              Add a separate override for a trusted service. All its replicas receive GPU 0 and read-only
+              Add a separate override for a trusted service. All its replicas receive NVIDIA GPU 0 and read-only
               driver files on deployment. Use a compatible Linux x86-64 glibc image.
             </p>
             <div className="row stack-wrap">
@@ -252,6 +252,7 @@ type Summary = { name: string; revision: string; source?:'git'|'editor' }
 type Shared = Summary & AppDraft & { description: string }
 type Action = { title: string; text: string; action: string; run: () => void; danger?: boolean }
 type LibraryProps = {
+  limits?: boolean
   demo: boolean
   gpu: boolean
   readOnly: boolean
@@ -263,6 +264,7 @@ type LibraryProps = {
   setBusy: (value: boolean) => void
 }
 export function TemplateLibrary({
+  limits,
   call,
   draft,
   apply,
@@ -398,6 +400,7 @@ export function TemplateLibrary({
           title:'Replace draft files?',text:'Your current source, overrides and .env will be replaced.',action:'Use template',run:()=>apply(item)
         }):apply(item)}/>}
         {tab==='Built-in apps'&& <TemplateStarter
+          limits={limits}
           filter={search}
           disabled={busy}
           demo={demo}

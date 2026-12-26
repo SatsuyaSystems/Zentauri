@@ -2,6 +2,7 @@
 //! an enrolled repository must be trusted with control of the Docker host.
 
 mod access_report;
+mod app_storage;
 mod catalog;
 mod changes;
 mod credentials;
@@ -1099,11 +1100,13 @@ impl Deploy {
                 return Err("Stack membership changed. Refresh and retry.".into());
             }
         }
+        let mut storage = Value::Null;
         compose.args(["up", "--detach"]);
         if let Some((action, args)) = submitted
             && (!initial || args.get("review").is_some())
         {
             let shape = self.review(&p, &revision, action, &live).await?;
+            storage = shape["appStorage"].clone();
             if review::check_review(&shape, args)? {
                 compose.arg("--remove-orphans");
             }
@@ -1148,6 +1151,7 @@ impl Deploy {
         if auto {
             revision.settings.allowed()?;
         }
+        app_storage::create(self.root.parent().ok_or(STORAGE)?, &p.name, &storage)?;
         p.checked = Timestamp::now().as_second();
         p.pending = Some(revision.clone());
         p.message.clear();

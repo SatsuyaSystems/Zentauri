@@ -42,7 +42,7 @@ The pre-update archives are manual snapshots. Scheduled retention does not expir
 
 ## Choose a GPU and verify access
 
-Open **Host → GPU Center** on the local Linux socket. The service enumerates PCI devices and block devices visible under its own `/sys`. A restricted service container can see fewer devices than the host. A device in this inventory does not imply access from an application container.
+Open **Host → GPU Center** on the local Linux socket. Select **Show on dashboard** to add the optional metrics panel for this environment in this browser. The service enumerates PCI devices and block devices visible under its own `/sys`. A restricted service container can see fewer devices than the host. A device in this inventory does not imply access from an application container.
 
 The native driver can provide live utilization, VRAM, temperature, power and driver details through `nvidia-smi`. Without that utility inside the service, Zentauri falls back to driver inventory where available. To verify actual Docker access, use **Isolated device test**.
 

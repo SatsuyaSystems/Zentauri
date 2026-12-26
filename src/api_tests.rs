@@ -293,6 +293,7 @@ async fn team_grants_update_existing_sessions_without_global_escalation() {
         "user.list",
         "audit.list",
         "audit.clear",
+        "activity.clear",
         "team.remove",
         "user.save",
     ] {
@@ -333,6 +334,10 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
     let groups = [
         (1, "snapshot fleet.summary"),
         (
+            4,
+            "home.status home.scan home.save home.renew activity.clear",
+        ),
+        (
             3,
             "enrollment.addContainer enrollment.removeContainer enrollment.addStack enrollment.removeStack",
         ),
@@ -356,7 +361,7 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
             4,
             "storage.gameStatus storage.gameList storage.gameRead storage.gameChunk storage.gameWritePart storage.gameUpload storage.gameMkdir storage.gameSave storage.gameMetadata storage.gameExtract storage.gameRename storage.gameCopy storage.gameMove storage.gameRemove storage.gameBackup storage.gameSchedule storage.gameVerify storage.gameDownload storage.gameRestore storage.gameForget",
         ),
-        (5, "unknown user.promote container.exec"),
+        (5, "unknown user.promote container.exec home.other"),
     ];
     for (minimum, operations) in groups {
         for op in operations.split_whitespace() {
@@ -543,4 +548,234 @@ async fn maintenance_allows_review_and_blocks_writes_and_webhooks() {
     }
     let hook = post_json("/api/webhook/invalid", json!({}), "");
     f.send(hook, Code::SERVICE_UNAVAILABLE).await;
+}
+
+#[tokio::test]
+async fn home_access_requires_a_global_admin_browser_and_omits_network_details_from_audit() {
+    use std::cell::RefCell;
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+        net::UnixStream,
+    };
+
+    let mut f = Fixture::new();
+    let (owner, limited, secret) = f
+        .app
+        .access(|a| {
+            a.setup("Owner", PASSWORD).unwrap();
+            a.manage(
+                "user.save",
+                &json!({
+                    "name":"Alex","password":PASSWORD,"admin":false,"grants":{"east":"admin"}
+                }),
+            )
+            .unwrap();
+            let credential = a
+                .key_action("Owner", "token.issue", &json!({"name":"test","days":1}))
+                .unwrap();
+            (
+                format!("zentauri={}", a.issue_session("Owner", false).unwrap()),
+                format!("zentauri={}", a.issue_session("Alex", false).unwrap()),
+                credential["token"].as_str().unwrap().to_owned(),
+            )
+        })
+        .await;
+    let revision = "a".repeat(32);
+    let save = json!({
+        "enabled":true, "hostname":"private-host.local", "networkId":"b".repeat(32),
+        "interface":"wlan-private", "port":8443, "revision":revision,
+    });
+    let renew = json!({"revision":revision});
+    for (op, args) in [
+        ("home.status", json!({})),
+        ("home.scan", json!({})),
+        ("home.save", save.clone()),
+        ("home.renew", renew.clone()),
+    ] {
+        f.action(&limited, op, args.clone(), Code::FORBIDDEN).await;
+        let payload = json!({"op":op,"args":args,"context":"private-context"});
+        let mut bearer = post_json("/api/action", payload.clone(), "");
+        bearer.headers_mut().insert(
+            header::AUTHORIZATION,
+            format!("Bearer {secret}").parse().unwrap(),
+        );
+        f.send(bearer, Code::FORBIDDEN).await;
+        f.send(
+            post_json("/api/action", payload.clone(), ""),
+            Code::FORBIDDEN,
+        )
+        .await;
+
+        let (client, mut server) = UnixStream::pair().unwrap();
+        let controller = async {
+            let mut line = String::new();
+            BufReader::new(&mut server)
+                .read_line(&mut line)
+                .await
+                .unwrap();
+            assert!(line.ends_with('\n'));
+            assert_eq!(
+                serde_json::from_str::<Value>(&line).unwrap(),
+                json!({"op":op,"args":args})
+            );
+            server
+                .write_all(b"{\"available\":true,\"description\":\"private-result\"}\n")
+                .await
+                .unwrap();
+        };
+        let request = home::TEST_CONNECTION.scope(
+            RefCell::new(Some(client)),
+            f.send(post_json("/api/action", payload, &owner), Code::OK),
+        );
+        let (_, (_, result)) = tokio::join!(controller, request);
+        assert_eq!(
+            result,
+            json!({"available":true,"description":"private-result"})
+        );
+    }
+    f.action(
+        &owner,
+        "home.save",
+        json!({"name":"private-value"}),
+        Code::BAD_REQUEST,
+    )
+    .await;
+    f.action(&owner, "home.unknown", json!({}), Code::FORBIDDEN)
+        .await;
+    drop(f.routes);
+    Arc::get_mut(&mut f.app).unwrap().maintenance = true;
+    f.routes = router(f.app.clone());
+    let unavailable = f.action(&owner, "home.status", json!({}), Code::OK).await;
+    assert_eq!(unavailable["available"], false);
+    assert!(unavailable["reason"].is_string());
+    f.action(&owner, "home.save", save, Code::LOCKED).await;
+    f.action(&owner, "home.renew", renew, Code::LOCKED).await;
+
+    let audit = f.action(&owner, "audit.list", Value::Null, Code::OK).await;
+    let events = audit["events"].as_array().unwrap();
+    let mut successes = Vec::new();
+    for entry in events
+        .iter()
+        .filter(|e| field(e, "op").starts_with("home."))
+    {
+        let op = field(entry, "op");
+        assert!(matches!(op, "home.save" | "home.renew"));
+        assert_eq!(entry["target"], "");
+        assert_eq!(entry["context"], "");
+        if entry["success"] == true {
+            successes.push(op);
+        }
+    }
+    successes.sort_unstable();
+    assert_eq!(successes, ["home.renew", "home.save"]);
+    for private in [
+        "private-",
+        "wlan-private",
+        &revision,
+        &"b".repeat(32),
+        &secret,
+    ] {
+        assert!(!audit.to_string().contains(private));
+    }
+}
+
+#[tokio::test]
+async fn home_access_records_the_outcome_even_if_the_listener_disconnects_the_browser() {
+    use std::{cell::RefCell, time::Duration};
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+        net::UnixStream,
+        time::{sleep, timeout},
+    };
+
+    let f = Fixture::new();
+    let owner = f.sign_in(f.setup_payload()).await;
+    let (client, mut server) = UnixStream::pair().unwrap();
+    let save = json!({
+        "enabled":false, "hostname":"zentauri.local", "networkId":"",
+        "interface":"", "port":8443, "revision":"a".repeat(32),
+    });
+    timeout(Duration::from_secs(5), async {
+        let mut line = String::new();
+        let mut reader = BufReader::new(&mut server);
+        // Drop the HTTP request once the daemon starts work, before it replies.
+        tokio::select! {
+            _ = home::TEST_CONNECTION.scope(
+                RefCell::new(Some(client)), f.action(&owner, "home.save", save, Code::OK),
+            ) => panic!("Home access returned before receiving the controller response"),
+            bytes = reader.read_line(&mut line) => assert!(bytes.unwrap() > 0),
+        }
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).unwrap()["op"],
+            "home.save"
+        );
+        server
+            .write_all(b"{\"available\":true,\"enabled\":false}\n")
+            .await
+            .unwrap();
+        loop {
+            let audit = f.action(&owner, "audit.list", Value::Null, Code::OK).await;
+            if let Some(entry) = audit["events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["op"] == "home.save")
+            {
+                assert_eq!(entry["success"], true);
+                assert_eq!(entry["user"], "Owner");
+                return;
+            }
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("Missing home access receipt after disconnect");
+}
+
+#[tokio::test]
+async fn activity_clear_is_confirmed_scoped_and_preserves_audit() {
+    let mut f = Fixture::new();
+    let owner = f
+        .app
+        .access(|a| {
+            a.setup("Owner", PASSWORD).unwrap();
+            a.record("Owner", "image.pull", "east", "test", true, IP);
+            format!("zentauri={}", a.issue_session("Owner", false).unwrap())
+        })
+        .await;
+    f.action(&owner, "activity.clear", json!({}), Code::BAD_REQUEST)
+        .await;
+    let result = f
+        .action(&owner, "activity.clear", json!({"confirm":true}), Code::OK)
+        .await;
+    let since = result["since"].as_i64().unwrap();
+    assert!(!activity_visible(&json!({"time":since/1_000_000}), since));
+    assert!(activity_visible(&json!({"atMicros":since+1}), since));
+    assert!(!activity_visible(
+        &json!({"op":"activity.clear","atMicros":since+1}),
+        since
+    ));
+    f.app
+        .access(move |a| {
+            assert_eq!(a.activity_since("east"), since);
+            assert_eq!(a.activity_since("west"), 0);
+        })
+        .await;
+    let audit = f.action(&owner, "audit.list", Value::Null, Code::OK).await;
+    let rows = audit["events"].as_array().unwrap();
+    assert!(rows.iter().any(|e| e["op"] == "image.pull"));
+    assert!(
+        rows.iter()
+            .any(|e| e["op"] == "activity.clear" && e["success"] == true)
+    );
+    drop(f.routes);
+    Arc::get_mut(&mut f.app).unwrap().maintenance = true;
+    f.routes = router(f.app.clone());
+    f.action(
+        &owner,
+        "activity.clear",
+        json!({"confirm":true}),
+        Code::LOCKED,
+    )
+    .await;
 }

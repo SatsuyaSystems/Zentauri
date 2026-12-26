@@ -453,7 +453,9 @@ fn recent_events(
             let code=field(row,"exit").parse::<i32>().ok();
             let failed=matches!(action,"oom"|"unhealthy")||(action=="die"&&!planned&&code.is_some_and(|v|v!=0));
             Some(json!({
-                "time":time,"user":"Docker","op":format!("{kind}.{action}"),"context":context,
+                "time":time,"atMicros":row["nano"].as_i64().filter(|n| n / 1_000_000_000 == time)
+                    .map(|n| n / 1000).unwrap_or_else(|| time.saturating_mul(1_000_000)),
+                "user":"Docker","op":format!("{kind}.{action}"),"context":context,
                 "target":target,"resourceId":id,"success":!failed,"exitCode":code,"planned":planned,"ip":""
             }))
         })
@@ -1597,7 +1599,7 @@ mod tests {
         assert_eq!(events.len(), 4);
         assert_eq!(
             events[0],
-            json!({"time":now,"op":"container.start","ip":"","user":"Docker","context":"staging","success":true,"target":"api","resourceId":"a1","exitCode":null,"planned":false})
+            json!({"time":now,"atMicros":now*1_000_000,"op":"container.start","ip":"","user":"Docker","context":"staging","success":true,"target":"api","resourceId":"a1","exitCode":null,"planned":false})
         );
         assert_eq!(events[1]["target"], "edge");
         assert_eq!(events[2]["op"], "image.pull");

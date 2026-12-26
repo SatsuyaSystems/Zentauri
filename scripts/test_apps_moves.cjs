@@ -11,6 +11,7 @@ const prefix = 'zt-move-' + randomBytes(8).toString('hex')
 const label = 'com.docker.compose.project'
 const marker = 'dev.zentauri.ui-test=' + prefix
 const projects = new Set()
+const testFolders = new Set()
 const kinds = ['container', 'network', 'volume']
 const originalVolume = prefix + '-store'
 const shots = process.env.ZENTAURI_SCREENSHOTS
@@ -185,8 +186,13 @@ async function install(t, title, slug, expectedImage, secret, custom) {
   assert.ok(
     Object.values(c.HostConfig.PortBindings).every((row) => row.every((p) => p.HostIp === '127.0.0.1')),
   )
-  assert.ok(c.Mounts.some((m) => m.Type === 'volume' && m.Name.startsWith(name + '_data_')))
-  assert.ok(c.HostConfig.Memory > 0 && c.HostConfig.NanoCpus > 0)
+  const root = '/srv/zentauri/apps/' + name
+  assert.ok(c.Mounts.some((m) => m.Type === 'bind' && m.Source === root + '/data'))
+  assert.ok(!c.Mounts.some((m) => m.Type === 'volume'))
+  if (slug === 'mongodb') assert.ok(c.Mounts.some((m) => m.Type === 'bind' && m.Source === root + '/config'))
+  assert.equal(c.HostConfig.Memory, 0)
+  assert.equal(c.HostConfig.NanoCpus, 0)
+  testFolders.add(name)
   if (secret) {
     const value = c.Config.Env.find((x) => x.startsWith(secret + '='))?.slice(secret.length + 1)
     assert.ok(
@@ -473,35 +479,183 @@ async function transferEdges(api, source, destination) {
   console.log('PASS', 'failed health check retained original ID, recovered running state and stack revision')
 }
 
+async function screens(t) {
+  const page = await launch(t)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const field = (name) => page.getByLabel(name, { exact: true })
+  await page.goto(t.origin + '/#/networks')
+  await button('Create network').click()
+  await page.waitForURL('**/#/networks/new')
+  const form = page.locator('main .resource-page form')
+  await form.waitFor()
+  await layout(page, 'network')
+  for (const width of [1920, 1366, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.waitForTimeout(150)
+    assert.ok(
+      await form.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const m = document.querySelector('main').getBoundingClientRect()
+        return (
+          r.left >= m.left &&
+          r.right <= innerWidth + 1 &&
+          r.top > 0 &&
+          document.elementFromPoint(r.left + 10, r.top + 10)?.closest('form') === el
+        )
+      }),
+      'Create form outside main area at ' + width,
+    )
+  }
+  await page.setViewportSize({ width: 1366, height: 850 })
+  await form.locator('[name=name]').fill(prefix)
+  await form.locator('[name=labels]').fill(marker)
+  await buttonRequest(page, 'local.network', form.getByRole('button', { name: 'Create network' }))
+  await page.waitForURL('**/#/networks')
+  assert.equal(resources('network', marker).length, 1)
+  await page.goto(t.origin + '/#/volumes')
+  await button('Create volume').first().click()
+  await page.waitForURL('**/#/volumes/new')
+  await form.waitFor()
+  await layout(page, 'volume')
+  console.log('PASS full-page Create network, real isolated bridge, Create volume')
+  await page.goto(t.origin + '/#/activity')
+  await button('Clear activity').click()
+  await layout(page, 'activity')
+  const { data: cutoff } = await buttonRequest(page, 'activity.clear', button('Clear all activity'))
+  const checkFeed = async () => {
+    await button('Clear activity').waitFor()
+    const { events } = await http(t)('snapshot', {})
+    // Other Docker clients can emit new events even during this assertion.
+    assert.ok(events.every((e) => e.atMicros > cutoff.since && e.op !== 'activity.clear'))
+    assert.ok(!(await page.locator('.event-list').innerText()).includes(prefix))
+  }
+  await checkFeed()
+  await page.reload()
+  await checkFeed()
+  const audit = await http(t)('audit.list', {})
+  assert.ok(audit.events.some((e) => e.op === 'activity.clear' && e.success))
+  assert.ok(audit.events.some((e) => e.op === 'local.network'))
+  console.log('PASS clear activity, reload, audit preserved')
+  await page.goto(t.origin + '/#/app-store')
+  await button('Customize MongoDB').click()
+  await field('Stack name').fill(prefix + '-editor')
+  const port = String(await freePort())
+  await field('Host port').fill(port)
+  assert.equal(await field('CPU limit (cores)').inputValue(), '')
+  assert.equal(await field('Memory limit (MiB)').inputValue(), '')
+  await page.getByRole('combobox', { name: 'Restart policy', exact: true }).selectOption('on-failure')
+  await field('Environment variables (optional)').fill('TZ=UTC')
+  await layout(page, 'custom')
+  await button('Stack editor').click()
+  await page.waitForURL('**/#/stacks/deploy')
+  await page.locator('#compose-yaml').waitFor()
+  assert.equal(await field('Stack name').inputValue(), prefix + '-editor')
+  const yaml = await page.locator('#compose-yaml').inputValue()
+  const db = JSON.parse(yaml).services.db
+  assert.equal(db.image, 'mongo:8.0')
+  assert.equal(db.restart, 'on-failure')
+  assert.deepEqual(db.ports, ['127.0.0.1:' + port + ':27017'])
+  assert.ok(!('cpus' in db) && !('mem_limit' in db))
+  assert.equal(db.volumes[0].source, '/srv/zentauri/apps/' + prefix + '-editor/data')
+  assert.equal(db.volumes[1].source, '/srv/zentauri/apps/' + prefix + '-editor/config')
+  const env = await page.locator('[aria-label=".env values"]').inputValue()
+  const password = env.match(/MONGO_INITDB_ROOT_PASSWORD='([a-f0-9]{48})'/)?.[1]
+  assert.ok(password && env.includes("TZ='UTC'") && !yaml.includes(password))
+  assert.ok(
+    !(await page.evaluate(
+      (secret) =>
+        [location.href, JSON.stringify(localStorage), JSON.stringify(sessionStorage)].some((x) =>
+          x.includes(secret),
+        ),
+      password,
+    )),
+  )
+  await button('Cancel').click()
+  await button('Discard changes').click()
+  await page.waitForURL('**/#/stacks')
+  await page.getByRole('heading', { name: 'Stacks', exact: true }).first().waitFor()
+  await button('Deploy stack').click()
+  assert.equal(await page.locator('#compose-yaml').inputValue(), '')
+  await page.close()
+  console.log('PASS MongoDB draft, bind paths, private environment, discard and fresh editor')
+}
+
 async function run() {
+  if (process.env.ZENTAURI_SKIP_APPS !== '1') assert.match(process.argv[2] || '', /^zentauri:[a-z0-9.-]+$/)
   const data = fs.mkdtempSync('/tmp/zt-app-test-')
   try {
-    await withController(data, async (t) => {
-      if (process.env.ZENTAURI_EXTRA_APPS === '1') {
-        await install(t, 'Redis', 'redis', 'redis:7-alpine', 'REDIS_PASSWORD', true)
-        await install(t, 'Valkey', 'valkey', 'valkey/valkey:8-alpine', 'VALKEY_PASSWORD', true)
-        await install(t, 'MariaDB', 'mariadb', 'mariadb:11', 'MARIADB_ROOT_PASSWORD', true)
+    await withController(
+      data,
+      async (t) => {
+        if (process.env.ZENTAURI_EDITOR_ONLY === '1') {
+          await screens(t)
+          assert.deepEqual(errors, [])
+          return
+        }
+        if (process.env.ZENTAURI_EXTRA_APPS === '1') {
+          await install(t, 'Redis', 'redis', 'redis:7-alpine', 'REDIS_PASSWORD', true)
+          await install(t, 'Valkey', 'valkey', 'valkey/valkey:8-alpine', 'VALKEY_PASSWORD', true)
+          await install(t, 'MariaDB', 'mariadb', 'mariadb:11', 'MARIADB_ROOT_PASSWORD', true)
+          assert.deepEqual(errors, [])
+          return
+        }
+        const api = http(t)
+        let first, second
+        if (process.env.ZENTAURI_SKIP_APPS === '1') {
+          first = await seed(api, prefix + '-first')
+          second = await seed(api, prefix + '-second')
+        } else {
+          first = await install(t, 'Nginx', 'nginx', 'nginx:stable-alpine', null, false)
+          second = await install(
+            t,
+            'PostgreSQL',
+            'postgresql',
+            'postgres:16-alpine',
+            'POSTGRES_PASSWORD',
+            true,
+          )
+          await install(t, 'MongoDB', 'mongodb', 'mongo:8.0', 'MONGO_INITDB_ROOT_PASSWORD', true)
+        }
+        if (process.env.ZENTAURI_SKIP_MOVES !== '1') {
+          if (!process.env.ZENTAURI_EDGE_ONLY) await moves(t, first, second)
+          await transferEdges(api, first, second)
+        }
         assert.deepEqual(errors, [])
-        return
-      }
-      const api = http(t)
-      let first, second
-      if (process.env.ZENTAURI_SKIP_APPS === '1') {
-        first = await seed(api, prefix + '-first')
-        second = await seed(api, prefix + '-second')
-      } else {
-        first = await install(t, 'Nginx', 'nginx', 'nginx:stable-alpine', null, false)
-        second = await install(t, 'PostgreSQL', 'postgresql', 'postgres:16-alpine', 'POSTGRES_PASSWORD', true)
-        await install(t, 'MongoDB', 'mongodb', 'mongo:8.0', 'MONGO_INITDB_ROOT_PASSWORD', true)
-      }
-      if (process.env.ZENTAURI_SKIP_MOVES !== '1') {
-        if (!process.env.ZENTAURI_EDGE_ONLY) await moves(t, first, second)
-        await transferEdges(api, first, second)
-      }
-      assert.deepEqual(errors, [])
-    })
+      },
+      { appStorage: process.env.ZENTAURI_EDITOR_ONLY !== '1' && process.env.ZENTAURI_SKIP_APPS !== '1' },
+    )
   } finally {
     cleanup()
+    for (const name of testFolders) {
+      assert.ok(name === 'nginx' || name.startsWith(prefix + '-'))
+      assert.deepEqual(members(name), [])
+      docker(
+        'run',
+        '--rm',
+        '--network=none',
+        '--read-only',
+        '--security-opt=no-new-privileges:true',
+        '--mount',
+        'type=bind,source=/srv/zentauri/apps,target=/lab',
+        '--entrypoint',
+        'python3',
+        process.argv[2],
+        '-B',
+        '-c',
+        String.raw`import pathlib,sys,shutil
+path=pathlib.Path('/lab')/sys.argv[1]
+assert not path.is_symlink() and not (path/'data').is_symlink()
+if path.name=='nginx':
+ assert [p.name for p in path.iterdir()]==['data']
+ assert (path/'data/index.html').read_text()=='<!doctype html><title>Nginx</title><h1>Nginx is running</h1>\n'
+ (path/'data/index.html').unlink()
+ (path/'data').rmdir()
+ path.rmdir()
+else:
+ shutil.rmtree(path)`,
+        name,
+      )
+    }
     fs.rmSync(data, { recursive: true, force: true })
   }
 }

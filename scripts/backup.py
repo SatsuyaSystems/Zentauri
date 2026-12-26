@@ -17,8 +17,8 @@ import zlib
 ROOT = "zentauri-v1"
 # Reserved at the archive root on both create and restore. Game servers can
 # write arbitrary files inside their mounts, which have a separate lifecycle.
-GAME_DATA = {"games", "game-archives"}
-SKIP = {"access.lock", "setup-token", "installation.key", *GAME_DATA}
+SEPARATE_DATA = {"games", "game-archives", "apps", "network"}
+SKIP = {"access.lock", "setup-token", "installation.key", *SEPARATE_DATA}
 MAX_FILES = 100_000
 MAX_BYTES = 16 * 1024**3
 MAX_PATH = 4096
@@ -67,8 +67,8 @@ def destination(path):
     path = Path(path).absolute()
     # Never publish manager credentials into a game server's writable mount.
     for folder in reversed((path, *path.parents)):
-        if folder.name in GAME_DATA and os.path.lexists(folder.parent / "access.json"):
-            raise ValueError("Choose a destination outside the game server data directory")
+        if folder.name in SEPARATE_DATA and os.path.lexists(folder.parent / "access.json"):
+            raise ValueError("Choose a destination outside the game server data, app storage and network identity directories")
     parent = directory(path.parent).stat()
     if parent.st_mode & 0o022 and not parent.st_mode & stat.S_ISVTX:
         raise ValueError("Use a destination directory protected from other writers")
@@ -117,7 +117,7 @@ def state_entries(root):
     for folder, dirs, names, fd in os.fwalk(root, follow_symlinks=False, onerror=raise_error):
         relative = Path(folder).relative_to(root)
         if relative == Path("."):
-            dirs[:] = [name for name in dirs if name != "trivy" and name not in GAME_DATA]
+            dirs[:] = [name for name in dirs if name != "trivy" and name not in SEPARATE_DATA]
             names = [name for name in names if name not in SKIP]
         yield relative, dirs, names, fd
 

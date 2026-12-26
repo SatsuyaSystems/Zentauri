@@ -156,6 +156,8 @@ struct EnvironmentGroup {
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 struct Directory {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    activity_since: BTreeMap<String, i64>,
     #[serde(default)]
     security: security::Settings,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -962,6 +964,25 @@ impl Access {
         Ok(json!({}))
     }
 
+    pub fn activity_since(&self, context: &str) -> i64 {
+        self.directory
+            .activity_since
+            .get(context)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub fn clear_activity(&mut self, context: &str) -> Result<Value, String> {
+        if !valid_context(context) {
+            return Err("Select a Docker environment.".into());
+        }
+        let mut next = self.directory.clone();
+        let since = Timestamp::now().as_microsecond();
+        next.activity_since.insert(context.to_owned(), since);
+        self.commit(next)?;
+        Ok(json!({"since": since}))
+    }
+
     fn audit_event(
         user: &str,
         op: &str,
@@ -970,9 +991,10 @@ impl Access {
         success: bool,
         ip: &str,
     ) -> Value {
+        let at = Timestamp::now();
         let clipped = |value: &str| value.chars().take(255).collect::<String>();
         json!({
-            "time": Timestamp::now().as_second(), "user": clipped(user), "op": clipped(op),
+            "time": at.as_second(), "atMicros": at.as_microsecond(), "user": clipped(user), "op": clipped(op),
             "context": clipped(context), "target": clipped(target), "success": success, "ip": clipped(ip)
         })
     }
@@ -1415,7 +1437,10 @@ mod tests {
             let stale = json!({"expectedCount":2,"days":days,"revision":access.audit_revision});
             assert!(access.clear_audit("owner", HOST, &stale).is_err());
             assert_eq!(access.audit.len(), 2);
-            assert_eq!(access.clear_audit("owner", HOST, &args).unwrap()["removed"], 1);
+            assert_eq!(
+                access.clear_audit("owner", HOST, &args).unwrap()["removed"],
+                1
+            );
             drop(access);
             let mut access = Access::open(dir.path()).unwrap();
             assert_eq!(access.audit.len(), 2);
@@ -1485,10 +1510,10 @@ mod tests {
         assert!(line.starts_with("<132>"));
         assert!(line.contains(" zentauri["));
         let json = line.split_once("]: ").unwrap().1;
-        assert_eq!(
-            serde_json::from_str::<Value>(json).unwrap(),
-            access.audit[0]
-        );
+        // The local activity cursor does not change the seven-field syslog contract.
+        let mut public = access.audit[0].clone();
+        assert!(public.as_object_mut().unwrap().remove("atMicros").is_some());
+        assert_eq!(serde_json::from_str::<Value>(json).unwrap(), public);
         assert_eq!(
             receiver.recv(&mut bytes).unwrap_err().kind(),
             std::io::ErrorKind::WouldBlock

@@ -1,8 +1,39 @@
-# HTTPS and OpenID Connect
+# Home network HTTPS and OpenID Connect
 
-Use the supplied Compose overlays when you have a host name and a valid certificate for the management service. A private address and a dedicated DNS name are recommended. The basic installation stays on loopback. No certificate, client credential or upstream identity is supplied by Zentauri.
+The base Linux Compose installation keeps its controller at `http://127.0.0.1:7878`. Choose the HTTPS setup that fits your network.
+
+| Goal | Setup | Certificate |
+| --- | --- | --- |
+| Use the dashboard only on its own host | Leave network access disabled | Local HTTP on loopback |
+| Reach the dashboard from a phone or laptop at home | Use **Settings → Network access** with the on-demand `home` container | A private CA created for this installation |
+| Serve a fixed DNS name or use an identity provider | Use the [HTTPS overlay](#https) and optional [OIDC gateway](#optional-oidc-gateway) | Supply and renew a matching certificate chain and key |
+
+## Home network access
+
+Use the base Compose project on a rootful Linux Docker Engine host. Fresh installs start with a single controller. Opening Settings creates no home service or certificates. **Enable network access** runs a disposable network discovery process with no mounts. Saving the trusted network creates a protected `home` container using the same installed image. It uses the host address and has no Docker socket. The controller's usual loopback URL stays available. This setup needs no upstream proxy or router configuration. **Do not forward the HTTPS port to the internet.**
+
+1. On the controller host, sign in at [the local dashboard](http://127.0.0.1:7878) as a global administrator. Open **Settings → Network access**. Use an interactive browser session. Maintenance mode is read-only.
+2. Choose **Enable network access** and select an interface. Verify that the private IPv4 subnet and default router belong to your home network. Choose a unique hostname under `.local` and an unused TCP port from `1024` through `65535`, excluding `7878`. The defaults give `https://zentauri.local:8443`.
+3. Check **I trust this network** and choose **Save changes**. Wait for **Active**. Leave the local page open.
+4. Download the public CA certificate in PEM (`.crt`) or DER (`.cer`) format. Transfer it securely to your device and compare its SHA-256 certificate fingerprint with the one shown on the controller. Install it as a trusted root only after verification. **Keep the CA private key on the server.**
+5. On the same network, scan the address QR code. If multicast DNS fails, choose **IP address** and use that HTTPS address. Confirm the certificate validates and sign in. The QR code supplies only the URL.
+
+For client-specific trust settings, open **Help & docs → People & access → Network access at home**. You can compare the public certificate fingerprint using [OpenSSL](https://docs.openssl.org/3.3/man1/openssl-x509/). Run the line that matches your download.
+
+```sh
+openssl x509 -in zentauri-ca.crt -noout -fingerprint -sha256
+openssl x509 -inform DER -in zentauri-ca.cer -noout -fingerprint -sha256
+```
+
+The companion checks the interface, private subnet, router IP and router MAC about every five seconds. It follows address changes within that network. If the network stops matching, the listener stops. After a router or subnet change, verify and trust the new network explicitly from the host. A network can imitate these identifiers. Restrict access with a host firewall and keep administrator privileges limited.
+
+The server certificate lasts 365 days. The companion renews it when 30 days or less remain and reissues it for a changed name or address. **Renew certificate** replaces the server certificate under the existing CA. The CA lasts ten years. When it expires, verify and trust its replacement on each client. See [home identity backup](backup.md#home-network-identity).
+
+To turn off home access, return to the local dashboard, choose **Disable network access** and **Save changes**. Confirm **Disabled**. Zentauri removes the container. Settings and both certificates survive. Re-enabling reuses a matching, valid certificate outside the renewal window. Remove the trusted CA from retired devices.
 
 ## HTTPS
+
+This section covers a fixed NGINX gateway. Disable home access before switching to the overlay. Running both gateways on the same port is unsupported. The fixed gateway needs a site-specific hostname and certificate and removes the base controller's loopback publication.
 
 1. Use Docker Compose 2.24.4 or newer. Confirm you have a recent backup and access to the first administrator. Use the same Compose project and [existing data directory](operations.md#start-and-verify-the-service).
 2. Place the certificate chain and its matching private key in a dedicated directory outside the repository. Use the filenames `fullchain.pem` and `privkey.pem`. Expose only these files to the gateway. Restrict key access to its user. Use actual files, or mount symlink targets in the same private directory.

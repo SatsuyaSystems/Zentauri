@@ -1,0 +1,5 @@
+**
+!backend.conf
+!local.conf
+!home/
+!home/*.py

@@ -37,6 +37,8 @@ type Props = {
   open?:Open
   global?:boolean
   members?:Container[]
+  appDraft?: import('./quickInstall').EditorDraft
+  limits?: boolean
   initialPage?: 'Templates' | 'Sources'
   projects?: Deployment[]
   readOnly?: boolean
@@ -150,6 +152,8 @@ function WebhookURL({ url }: { url: string }) {
 
 export function DeployModal({
   name: original,
+  appDraft,
+  limits,
   initialPage,
   projects = [],
   readOnly = false,
@@ -167,7 +171,10 @@ export function DeployModal({
   const [display, setDisplay] = useState('')
   const name = copy ? undefined : original
   const project = copy ? undefined : record
-  const [draft, setDraft] = useState<Form>(() => fields(undefined, gitOnly))
+  const [draft, setDraft] = useState<Form>(() => ({
+    ...fields(undefined, gitOnly),
+    ...(!original && !gitOnly && !changeControl ? appDraft : undefined),
+  }))
   const [page, setPage] = useState<string>(initialPage || 'Configuration')
   const [review, setReview] = useState<Reviewed>()
   const [finished, setFinished] = useState<{ name: string; text: string }>()
@@ -547,6 +554,7 @@ export function DeployModal({
             {page === 'Sources' && <GitSources call={call} projects={projects} disabled={readOnly || demo} />}
             {page === 'Templates' && (
               <TemplateLibrary
+                limits={limits}
                 call={call}
                 demo={demo}
                 gpu={!!gpuServices}

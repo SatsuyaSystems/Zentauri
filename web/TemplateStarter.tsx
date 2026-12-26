@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { AppWindow, Plus, Trash2, ShieldCheck } from 'lucide-react'
-import { catalog, type BuiltIn, generateTemplate } from './stackCatalog'
+import { appDirectory, catalog, type BuiltIn, generateTemplate } from './stackCatalog'
 import { gpuOverride } from './gpuOverride'
 import { IconButton } from './ui'
 
 type Output = ReturnType<typeof generateTemplate> & { overrides: string[] }
 export function TemplateStarter({
+  limits,
   filter,
   apply,
   gpu,
   disabled,
   demo,
 }: {
+  limits?: boolean
   filter: string
   apply: (data: Output) => void
   gpu: boolean
@@ -26,6 +28,7 @@ export function TemplateStarter({
   const [secret,setSecret]=useState('')
   const [port, setPort] = useState(0)
   const [path, setPath] = useState('')
+  const [storage, setStorage] = useState('folder')
   const [vars, setVars] = useState<{ key: string; value: string }[]>([])
   const [device, toggle] = useState(false)
   const [error, warn] = useState('')
@@ -46,8 +49,9 @@ export function TemplateStarter({
               setPort(t.port)
               setName(t.name.toLowerCase().replaceAll(' ','-'))
               setSecret('')
-              setCpu(t.name==='Ollama'?4:1)
-              setMemory(t.name==='Ollama'?8192:['Nginx','Redis','Valkey'].includes(t.name)?128:512)
+              setCpu(limits ? (t.name==='Ollama'?4:1) : 0)
+              setMemory(limits ? (t.name==='Ollama'?8192:['Nginx','Redis','Valkey'].includes(t.name)?128:512) : 0)
+              setStorage('folder')
               setPath('')
               setVars([])
               toggle(false)
@@ -62,6 +66,7 @@ export function TemplateStarter({
       </div></>
     )
   const app = selected
+  const folder = storage==='folder' ? appDirectory(name)+'/data' : storage==='custom' ? path : ''
   return (
     <form
       className="stack-builder"
@@ -69,7 +74,7 @@ export function TemplateStarter({
         event.preventDefault()
         try {
           const fields='secret' in app && !demo?[{key:app.secret,value:secret},...vars]:vars
-          const data = generateTemplate(app, port, path, fields,{cpus,memory})
+          const data = generateTemplate(app, port, folder, fields,{cpus:cpus||undefined,memory:memory||undefined})
           apply({ ...data,name, overrides: device ? [gpuOverride(app.service)] : [] })
           setVars([])
           select(undefined)
@@ -97,17 +102,21 @@ export function TemplateStarter({
             onChange={(e) => setPort(Number(e.target.value))}
           />
         </label>
-        <label>CPU limit<input type="number" step={0.01} min={0.01} max={64} required value={cpus||''} onChange={event=>setCpu(Number(event.target.value))}/></label>
-        <label>Memory limit (MiB)<input type="number" min={32} max={65536} required value={memory||''} onChange={event=>setMemory(Number(event.target.value))}/></label>
+        <label>CPU limit<input type="number" step={0.01} min={0.01} max={64} required={limits} placeholder={limits?'Required':'Unlimited'} value={cpus||''} onChange={event=>setCpu(Number(event.target.value))}/></label>
+        <label>Memory limit (MiB)<input type="number" min={32} max={65536} required={limits} placeholder={limits?'Required':'Unlimited'} value={memory||''} onChange={event=>setMemory(Number(event.target.value))}/></label>
         {'secret' in app&&!demo&&<label className="wide">{app.secret}<input type="password" autoComplete="new-password" required minLength={12} value={secret} onChange={event=>setSecret(event.target.value)}/><small>Use a unique password. Administrators can read the stored .env file.</small></label>}
         <label className="wide">
-          Host directory (optional)
-          <input
-            placeholder={app.name === 'Nginx' ? '/srv/site' : 'Use a named volume'}
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-          />
+          Storage
+          <select value={storage} onChange={event=>setStorage(event.target.value)}>
+            <option value="folder">Zentauri app directory</option>
+            <option value="custom">Custom host directory</option>
+            <option value="volume">{app.name==='Nginx'?'Use image contents':'Docker volume'}</option>
+          </select>
         </label>
+        {storage==='custom' && <label className="wide">Host directory
+          <input required value={path} placeholder="/srv/my-app/data" onChange={e=>setPath(e.target.value)}/>
+          <small>Use an existing folder on the Docker host.</small>
+        </label>}
       </div>
       {path && (
         <small>
@@ -160,7 +169,7 @@ export function TemplateStarter({
         </>
       )}
       <div className="notice"><div className="row"><ShieldCheck/> Access preview</div>
-        <p>127.0.0.1:{port} → {app.target}/tcp · {path?path+(app.name==='Nginx'?' read only':' writable'):app.name==='Nginx'?'No data mount':'Project volume at '+app.path} · {device?'GPU 0 and driver files':'No requested devices'} · Standard privileges</p>
+        <p>127.0.0.1:{port} → {app.target}/tcp · {folder?folder+(app.name==='Nginx'?' read only':' writable'):app.name==='Nginx'?'No data mount':'Project volume at '+app.path} · {device?'GPU 0 and driver files':'No requested devices'} · Standard privileges</p>
         <small>Review the YAML before deploying. Keep the port local unless you have configured authentication.</small>
       </div>
       {error && (

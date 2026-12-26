@@ -151,6 +151,23 @@
 .qa-empty {
   padding: var(--panel-x);
 }
+.qa-section {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.qa-section h3 {
+  font-size: 15px;
+}
+.qa-section textarea {
+  resize: vertical;
+  font-family: var(--mono);
+}
+.qa-custom .qa-actions p {
+  flex: 1 1 220px;
+}
 .qa-access {
   display: grid;
   gap: 9px;

@@ -1,5 +1,17 @@
 # Release verification
 
+## 1.4.2
+
+See the [local release results](testing.md#142-release-results) for App Store installations, stack editor drafts, Activity, network creation and the live home directory migration.
+
+## 1.4.1
+
+See [home container checks](testing.md#141-home-container-checks) for lifecycle and certificate persistence coverage.
+
+## 1.4.0
+
+See the [home access results](testing.md#140-release-results) for the installed Wi-Fi gateway, isolated address changes, certificate and browser tests. The [reproduction steps](testing.md#home-network-access) explain which network data the Docker lab simulates.
+
 ## 1.3.0
 
 The [release results](testing.md#130-release-results) describe the App Store, deployment progress, container transfers and recovery checks. The [platform matrix](testing.md#multiple-hosts-and-other-platforms) identifies features without live multi-host verification.
@@ -29,7 +41,7 @@ This release targets a single local Docker Engine and Compose. The table maps th
 | --- | --- | --- |
 | 1 | Image status in the container and stack lists. Links narrow the Update Center. | Chromium showed a changed local tag with the current process left intact. Registry comparisons use repository digests. |
 | 2 | Shared memory, reservations, hosts, sysctls, runtime and confirmation for privileged mode. | Disposable Docker workloads, duplicate and update tests. Privileged mode is never enabled on user workloads as a test. |
-| 3 | GPU names, capabilities, CLI preview, GPU Center and direct device checks. | RTX 5070 Laptop GPU on this machine. A CUDA memory write and read passed in a new container, a previously CPU-only container and a Compose override. Device removal was checked. |
+| 3 | GPU names, capabilities, CLI preview, GPU Center and direct device checks. | A CUDA memory write and read passed in a new container, a previously CPU-only container and a Compose override. Device removal was checked. |
 | 4 | IPv4 and IPv6, address exclusions, labels and network driver options. | Dual-stack bridge inspected on the local engine. No physical NIC or network infrastructure reconfigured. |
 | 5 | Temporary volumes, file operations and transfers. | Docker tmpfs volume, multi-part upload, offset and revision rejection, exact bytes, file edit, permissions, no-clobber copy, move, ZIP traversal rejection and isolated restore. Network shares were registered against reserved addresses only. |
 | 6 | Directory and HTTPS build sources. | Browser checks for ignored entries, previews and sensitive paths. Docker used an explicit build context. Actual remote availability depends on the builder and source. |
@@ -75,7 +87,7 @@ This release focuses on one local Docker host. The numbers below refer to the 32
 | 04–07 | Health and lifecycle status appear separately. Bulk actions preserve selection and retry failures. Mobile image actions include Run, and Run can pin a local ID. | A failing health check stayed visible while the container ran. Cancel retained selection. The menu fit at 320, 390, 510 and 1366 pixels. A locally tagged test image ran without a pull. |
 | 08–09 | Attach observes PID 1 and offers explicit, single-line input where safe. Console runs a separate command as a chosen user. | Checked TTY and non-TTY output, input guards, detach, process identity, permissions and session closure. The short timeout test used a test-only timeout. |
 | 10–12 | Stats, process list, log controls, related resources and searchable Inspect. | Chromium checked six charts, log search, process metadata and redaction. An eligible administrator revealed a synthetic credential and hid it again. Stats history is collected while the panel is open. |
-| 13–15 | State-aware actions, structured settings, live changes, replacement preview, GPU selection and Create image. | Docker fixtures covered CPU quota and resource changes, ports, devices, logging, DNS, health checks and saving an image. CUDA memory write/read passed on an RTX 5070 Laptop GPU with direct mappings, including an existing test container and Compose. Volume content is separate from commits. |
+| 13–15 | State-aware actions, structured settings, live changes, replacement preview, GPU selection and Create image. | Docker fixtures covered CPU quota and resource changes, ports, devices, logging, DNS, health checks and saving an image. CUDA memory write/read passed on a compatible GPU with direct mappings, including an existing test container and Compose. Volume content is separate from commits. |
 | 16–18 | Track external IDs, review replacements, import Compose files, review revisions, check readiness and roll back. | The packaged server discovered existing projects, tracked and released them, imported definitions and detached without changing the original IDs or volume content. Separate tests exercised stale reviews, new members, protection and rollback. |
 | 19–20 | Update Center separates running images, local tags and registry checks. Stack sources collect Git and webhook controls. | Moving a test tag to another image triggered Recreate required while the original PID kept running. Manual and scheduled public tag checks ran separately. Git used a private loopback HTTPS fixture. |
 | 21–23 | Linked resource details, network and mount controls, identity checks before removal. | Opened volume and network details from live inventory. The package rejected stale image, network and volume identifiers. Docker volumes have no immutable ID, so the guard uses Docker's available creation metadata. |
@@ -96,7 +108,7 @@ This release focuses on one local Docker host. The numbers below refer to the 32
 - The packaged Docker tests passed with temporary containers and data. A separate integration test discovered and enrolled external workloads, verified service grouping and stack actions, and confirmed that importing and detaching a project preserved the original container IDs, states and volume data.
 - 109 Rust tests passed. Two opt-in tests were skipped in the regular test run. Nine browser-model and routing tests, TypeScript, Prettier and the production web build passed.
 - A headless Chromium test used sample responses for the container, stack, cleanup, network and volume screens. It exercised browser history and reload, a lifecycle confirmation and cancellation, cleanup selection and filtering, and the standalone and Compose GPU controls. Desktop and mobile views had no page-level horizontal overflow at the tested sizes. The cleanup test never submitted a deletion.
-- The [GPU integration test](../scripts/test_gpu.py) exercised NVIDIA direct on an RTX 5070 Laptop GPU with a local glibc image. It verified a CUDA memory write and read after creation and after adding GPU access to an existing CPU-only container, checked removal, validated Compose export and repeated the CUDA test with the generated Compose override. Ordinary Docker GPU requests on this engine still require runtime or CDI configuration.
+- The [GPU integration test](../scripts/test_gpu.py) exercised NVIDIA direct on a compatible GPU with a local glibc image. It verified a CUDA memory write and read after creation and after adding GPU access to an existing CPU-only container, checked removal, validated Compose export and repeated the CUDA test with the generated Compose override. Ordinary Docker GPU requests on this engine still require runtime or CDI configuration.
 
 ## 0.4.0
 

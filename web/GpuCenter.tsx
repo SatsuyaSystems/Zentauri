@@ -5,6 +5,7 @@ import { bytes, type Snapshot } from './model'
 import { CopyText, Loading, SearchBox } from './ui'
 import { ResourcePage } from './ResourcePage'
 import type { Gpu, GpuResult } from './gpuOption'
+import { usePreference } from './ListViews'
 import './docker-v1.css'
 
 type PCI = { address: string; id: string; vendor: string; class: string; driver?: string }
@@ -207,6 +208,7 @@ function HardwareTables({ hardware }: { hardware: Hardware }) {
 }
 
 export function GpuCenter({ call, data, context, close, readOnly }: Props) {
+  const [pinned, pin] = usePreference('gpu-tile:' + context, false)
   const [hardware, setHardware] = useState<Hardware>()
   const [report, setReport] = useState<Report>()
   const [series, append] = useState<Record<string, Gpu[]>>({})
@@ -286,6 +288,10 @@ export function GpuCenter({ call, data, context, close, readOnly }: Props) {
       icon={<Activity />}
       actions={
         <>
+          <label className="check">
+            <input type="checkbox" checked={pinned} onChange={(e) => pin(e.target.checked)} />
+            Show on dashboard
+          </label>
           <button disabled={busy} onClick={() => pause(!paused)}>
             {paused ? <Play /> : <Pause />}
             {paused ? 'Resume' : 'Pause'} samples
@@ -403,6 +409,7 @@ export function GpuTile({
   open: import('./Resources').Open
   context: string
 }) {
+  const [pinned] = usePreference('gpu-tile:' + context, false)
   const [active, enable] = useState(false)
   const [result, show] = useState<GpuResult>()
   const [error, warn] = useState('')
@@ -432,6 +439,7 @@ export function GpuTile({
       clearTimeout(timer)
     }
   }, [active, call, context])
+  if (!pinned) return null
   return (
     <section className="panel pad dv-page col">
       <div className="row tools">
@@ -462,7 +470,7 @@ export function GpuTile({
           </>
         )
       ) : (
-        <small>Read NVIDIA metrics while the dashboard is open. This does not start a GPU test.</small>
+        <small>Show live readings while the dashboard is open.</small>
       )}
       <div>
         <button

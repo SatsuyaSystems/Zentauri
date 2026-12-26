@@ -36,21 +36,22 @@ test('quick install uses shared images, persistent isolated storage and loopback
     assert.equal(request.expectedRevision, '')
     assert.equal(service.image, app.image)
     assert.deepEqual(service.ports, ['127.0.0.1:' + app.port + ':' + app.target])
-    assert.equal(service.cpus, settings.cpus)
-    assert.equal(service.mem_limit, settings.memory + 'm')
+    assert.equal(settings.cpus, '')
+    assert.equal(settings.memory, '')
+    assert.ok(!('cpus' in service) && !('mem_limit' in service))
     assert.equal(service.volumes[0].target, app.path)
     assert.equal(service.volumes.length, app.name === 'MongoDB' ? 2 : 1)
-    assert.match(service.volumes[0].source, /^data_[a-f0-9]{16}$/)
-    assert.deepEqual(
-      service.volumes.map((m: { source: string }) => request.name + '_' + m.source),
-      result.volumes,
-    )
-    for (const mount of service.volumes) {
+    assert.equal(compose.volumes, undefined)
+    assert.equal(service.volumes[0].source, '/srv/zentauri/apps/' + settings.name + '/data')
+    assert.ok(service.volumes.every((mount: { type: string }) => mount.type === 'bind'))
+    assert.deepEqual(result.volumes, [])
+    const next = prepareInstall(app, { ...settings, storage: 'volume' }, blank)
+    const named = JSON.parse(next.request.yaml)
+    for (const mount of named.services[app.service].volumes) {
       assert.equal(mount.type, 'volume')
-      assert.deepEqual(compose.volumes[mount.source], {})
+      assert.deepEqual(named.volumes[mount.source], {})
+      assert.ok(next.result.volumes.includes(settings.name + '_' + mount.source))
     }
-    const next = prepareInstall(app, settings, blank)
-    assert.notEqual(result.volumes[0], next.result.volumes[0])
     if (profiles[app.name].account) {
       assert.match(result.password, /^[a-f0-9]{48}$/)
       assert.ok(!request.yaml.includes(result.password))
@@ -71,7 +72,7 @@ test('MongoDB initializes both credentials and configuration storage, Nginx keep
   assert.equal(db.environment.MONGO_INITDB_ROOT_USERNAME, 'root')
   assert.equal(db.environment.MONGO_INITDB_ROOT_PASSWORD, '${MONGO_INITDB_ROOT_PASSWORD?required}')
   assert.equal(db.volumes[1].target, '/data/configdb')
-  assert.equal(db.volumes[1].source, db.volumes[0].source.replace('data_', 'config_'))
+  assert.equal(db.volumes[1].source, '/srv/zentauri/apps/mongodb/config')
   const web = JSON.parse(prepareInstall(nginx, quickDefaults(nginx, blank), blank).request.yaml).services.web
   assert.equal(web.volumes[0].read_only, true)
   assert.ok(!JSON.parse(generateTemplate(nginx, 8123, '', []).yaml).services.web.volumes)
@@ -131,7 +132,11 @@ test('project names and TCP ports avoid local, external and stopped resources', 
   ])
     assert.throws(() => prepareInstall(mongo, { ...settings, ...patch }, data))
   assert.throws(() =>
-    prepareInstall(mongo, settings, { ...data, host: { ...data.host, memory: 512 * 2 ** 20 } }),
+    prepareInstall(
+      mongo,
+      { ...settings, memory: '1024' },
+      { ...data, host: { ...data.host, memory: 512 * 2 ** 20 } },
+    ),
   )
   assert.throws(() =>
     prepareInstall(mongo, { ...settings, cpus: '3' }, { ...data, host: { ...data.host, cpus: 2 } }),
@@ -160,7 +165,13 @@ function plan(app: BuiltIn) {
       {
         service: app.service,
         permissions: [],
-        mounts: [],
+        mounts: [
+          '/srv/zentauri/apps/' +
+            quickDefaults(app, blank).name +
+            '/data (' +
+            (app.name === 'Nginx' ? 'read only' : 'writable') +
+            ')',
+        ],
         devices: [],
         ports: ['127.0.0.1:' + app.port + ' → ' + app.target + '/tcp'],
       },
@@ -257,4 +268,72 @@ test('leaving during preview keeps the install bound to the original host', asyn
   finishPreview()
   await install
   assert.deepEqual(requests, ['first deploy.preview', 'first deploy.save'])
+})
+
+test('CPU and memory are independent and host policy can require both', () => {
+  const base = quickDefaults(mongo, blank)
+  const service = (extra: Partial<typeof base>) =>
+    JSON.parse(prepareInstall(mongo, { ...base, ...extra }, blank).request.yaml).services.db
+  assert.equal(service({ cpus: '0.25' }).cpus, '0.25')
+  assert.equal(service({ cpus: '0.25' }).mem_limit, undefined)
+  assert.equal(service({ memory: '256' }).mem_limit, '256m')
+  assert.equal(service({ memory: '256' }).cpus, undefined)
+  assert.ok(installIssue(mongo, base, blank, true))
+  const required = quickDefaults(mongo, blank, true)
+  assert.equal(installIssue(mongo, required, blank, true), '')
+  assert.ok(required.cpus && required.memory)
+})
+
+test('custom app settings carry through to an editable stack with private variables', async () => {
+  const settings = {
+    ...quickDefaults(mongo, blank),
+    name: 'custom-db',
+    tag: '8.0.1',
+    address: '0.0.0.0',
+    restart: 'on-failure',
+    storage: 'custom' as const,
+    path: '/srv/app-data/db',
+    environment: 'TZ=UTC\nDEMO=example=value',
+  }
+  const { request } = prepareInstall(mongo, settings, blank)
+  const yaml = JSON.parse(request.yaml)
+  const db = yaml.services.db
+  assert.equal(request.name, settings.name)
+  assert.equal(db.image, 'mongo:8.0.1')
+  assert.equal(db.restart, 'on-failure')
+  assert.deepEqual(db.ports, ['0.0.0.0:27017:27017'])
+  assert.deepEqual(db.volumes[0], {
+    type: 'bind',
+    source: settings.path + '/data',
+    target: '/data/db',
+    read_only: false,
+    bind: { create_host_path: false },
+  })
+  assert.equal(yaml.volumes, undefined)
+  assert.equal(db.volumes[1].source, settings.path + '/config')
+  assert.equal(db.environment.DEMO, '${DEMO?required}')
+  assert.ok(request.env.includes("DEMO='example=value'") && !request.yaml.includes('example=value'))
+  await assert.rejects(
+    installApp(
+      async () => {
+        throw Error('unexpected deployment')
+      },
+      mongo,
+      settings,
+      blank,
+      () => {},
+    ),
+    /stack editor/,
+  )
+  for (const patch of [
+    { environment: 'A=B\nA=C' },
+    { environment: 'MONGO_INITDB_ROOT_PASSWORD=bad' },
+    { environment: 'COMPOSE_FILE=bad' },
+    { tag: 'bad/other' },
+    { path: '/srv/zentauri/private' },
+    { path: '/srv/../data' },
+    { address: 'bad' },
+    { restart: 'invalid' },
+  ])
+    assert.throws(() => prepareInstall(mongo, { ...settings, ...patch }, blank))
 })
