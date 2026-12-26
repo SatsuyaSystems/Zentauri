@@ -1,0 +1,124 @@
+.gov-head .panel-head,
+.gov-card .panel-head,
+.gov-card .panel-head > .row {
+  flex-wrap: wrap;
+}
+.gov-card h2.row {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.gov-counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0 22px 22px;
+  gap: 14px;
+}
+.gov-counts div {
+  border-left: 2px solid #67677c;
+  padding-left: 14px;
+  display: grid;
+  gap: 3px;
+}
+.gov-counts div:first-child {
+  border-color: #45cd96;
+}
+.gov-counts div:nth-child(2) {
+  border-color: #edb761;
+}
+.gov-counts div:nth-child(3) {
+  border-color: #ff8b9b;
+}
+.gov-counts strong {
+  font-size: 23px;
+}
+.gov-counts span,
+.gov-meta,
+.gov-target {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.gov-meta {
+  padding: 0 21px 16px;
+  overflow-wrap: anywhere;
+}
+.gov-meta .row {
+  font-size: 12px;
+  gap: 6px;
+  margin-top: 3px;
+}
+.gov-meta .row svg,
+.gov-changes svg {
+  width: 13px;
+  height: 13px;
+}
+.gov-meta strong,
+.gov-target strong {
+  color: #eeeeff;
+  font-weight: 550;
+}
+.gov-targets {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.gov-card .gov-targets {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.gov-target {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 100px minmax(140px, 2fr) auto;
+  gap: 13px;
+  padding: 14px 20px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.gov-target + .gov-target {
+  border-top: 1px solid var(--line);
+}
+.gov-target .pill {
+  justify-self: start;
+}
+.gov-identity,
+.gov-changes {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.gov-identity code {
+  font-size: 11px;
+}
+.gov-changes > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #ddddef;
+}
+.gov-changes svg {
+  color: #a575ff;
+}
+.gov-changes small {
+  color: #edb761;
+}
+@media (max-width: 1000px) {
+  .gov-target {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px;
+  }
+  .gov-target .pill {
+    justify-self: end;
+  }
+  .gov-changes {
+    grid-column: 1/-1;
+  }
+  .gov-target button {
+    justify-self: start;
+  }
+}
+@media (max-width: 600px) {
+  .gov-counts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

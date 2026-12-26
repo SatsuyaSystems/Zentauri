@@ -1,0 +1,129 @@
+.game-files {
+  scroll-margin-block-start: var(--gap);
+}
+.game-files .storage-path {
+  padding: 14px var(--panel-x);
+}
+.game-files .storage-path nav {
+  flex: 1 1 140px;
+}
+.game-files .storage-path .search {
+  width: min(32%, 290px);
+}
+.game-files .storage-path span,
+.game-files .storage-path bdi,
+.game-files .storage-file bdi,
+.game-files .storage-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.game-files .storage-actions button:has(.lucide-trash-2):hover {
+  color: #ffadbd;
+}
+.game-file-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 10px;
+}
+.game-file-bar.notice > span {
+  margin-right: auto;
+}
+.game-file-tools {
+  border-top: 1px solid var(--hair);
+  padding: 14px var(--panel-x);
+}
+.game-file-tools > small {
+  margin-inline: auto;
+  text-align: center;
+}
+.game-files .game-file-drop {
+  outline: 2px dashed var(--primary);
+  outline-offset: -2px;
+  background: #aa84ff0d;
+  border-radius: 0 0 14px 14px;
+}
+.game-files .storage-path + div > :is(.notice, .error) {
+  margin: 0 var(--panel-x) 14px;
+}
+.game-files .storage-edit > .error {
+  flex-basis: 100%;
+}
+.game-file-status {
+  padding: 0 var(--panel-x) 15px;
+}
+.game-file-editor {
+  gap: 0;
+}
+.game-file-editor .panel-head {
+  border-bottom: 1px solid var(--hair);
+}
+.game-file-editor h2 {
+  flex: 1 1 200px;
+  font-size: 15px;
+}
+.game-file-editor h2 bdi {
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}
+.game-file-editor textarea {
+  min-height: 220px;
+  height: clamp(240px, 42vh, 550px);
+  line-height: 1.65;
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 14px;
+  background: #0e0e14;
+  tab-size: 4;
+}
+.game-file-limit {
+  color: #ffadbd;
+}
+@container storage (max-width: 915px) {
+  .game-file-tools > small {
+    flex-basis: 100%;
+    order: 2;
+  }
+  .game-file-tools > button {
+    flex: 1;
+  }
+}
+@container storage (max-width: 620px) {
+  .game-files .storage-path {
+    flex-wrap: wrap;
+    padding: 12px 15px;
+  }
+  .game-files .storage-path .search {
+    order: 2;
+    width: 100%;
+  }
+  .game-file-tools {
+    padding: 12px 15px;
+    gap: 8px;
+  }
+  .game-file-tools > button {
+    flex-basis: 40%;
+    padding: 0 6px;
+  }
+  .game-file-editor .panel-head {
+    padding: 14px;
+  }
+  .game-file-editor .panel-head h2 {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .game-file-editor .pad {
+    padding: 14px;
+    gap: 12px;
+  }
+  .game-files .storage-footer small {
+    flex-basis: 100%;
+  }
+}
+@container storage (max-width: 330px) {
+  .game-file-tools button {
+    flex-basis: 100%;
+  }
+}

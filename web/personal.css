@@ -1,0 +1,96 @@
+.policy-summary h2 svg,
+.restore-tools h2 svg {
+  color: var(--primary);
+}
+.access-check,
+.permission-matrix,
+.restore-tools {
+  container: access / inline-size;
+}
+.access-check small,
+.restore-tools p,
+.restore-tools small,
+.policy-summary small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.access-entries,
+.permission-matrix {
+  min-width: 0;
+}
+.access-entries {
+  max-height: 380px;
+  overflow: auto;
+}
+.access-entries > div,
+.permission-matrix > div {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  font-size: 13px;
+  gap: 11px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hair);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  overflow-wrap: anywhere;
+}
+.access-entries small {
+  display: block;
+  margin-top: 4px;
+}
+.permission-matrix > div {
+  grid-template-columns: minmax(0, 1.2fr) 84px minmax(0, 1.5fr);
+}
+.permission-matrix .pill {
+  justify-self: start;
+}
+@container access (max-width:560px) {
+  .access-entries > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .permission-matrix > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .permission-matrix small {
+    grid-column: 1/-1;
+  }
+}
+.restore-tools summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 550;
+  font-size: 13px;
+}
+.restore-tools details[open] summary {
+  margin-bottom: 12px;
+}
+.restore-tools code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.restore-tools .link,
+.access-check .link {
+  color: #cdb6ff;
+  font-size: 13px;
+  font-weight: 550;
+}
+.restore-tools .link:hover,
+.access-check .link:hover {
+  text-decoration: underline;
+}
+.restore-tools .tools small {
+  flex: 1 1 200px;
+}
+.restore-tools .tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+@container access (max-width:620px) {
+  .restore-tools .tool-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

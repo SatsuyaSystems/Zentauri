@@ -1,0 +1,334 @@
+.workload {
+  --wl-pad: clamp(18px, 2.2vw, 30px);
+  container: workload / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+.workload fieldset,
+.workload form {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  margin: 0;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workload fieldset {
+  gap: 18px;
+}
+.workload h2 svg,
+.wl-source svg,
+.wl-note svg,
+.wl-targets svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.wl-source,
+.wl-note {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.workload label,
+.workload small,
+.wl-target-name,
+.wl-point {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workload small,
+.wl-note {
+  line-height: 1.55;
+  color: #b6b5c8;
+}
+.workload input[readonly] {
+  color: #b9b8cb;
+  background: #19191f;
+}
+.wl-note {
+  align-items: flex-start;
+  font-size: 13px;
+}
+.wl-note svg {
+  margin-top: 2px;
+}
+.wl-operations,
+.wl-presets,
+.wl-buttons,
+.wl-choices,
+.wl-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.wl-operations {
+  gap: 5px;
+  justify-self: start;
+  border: 1px solid var(--line);
+  padding: 4px;
+  background: #101015;
+  border-radius: 11px;
+}
+.wl-operations button,
+.wl-sections button {
+  background: none;
+  border-color: transparent;
+  color: #b7b6c8;
+}
+.wl-operations button:hover,
+.wl-sections button:hover {
+  background: var(--hover);
+  color: #f3edff;
+}
+.wl-operations button[aria-pressed='true'] {
+  color: #fff;
+  background: #292832;
+  border-color: #363540;
+}
+.wl-layout {
+  display: grid;
+  grid-template-columns: clamp(190px, 21%, 245px) minmax(0, 1fr);
+}
+.wl-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px 12px;
+  margin: 0;
+  background: #111116;
+  border-radius: 14px 0 0;
+  border-right: 1px solid var(--line);
+}
+.wl-sections button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 39px;
+  gap: 10px;
+}
+.wl-sections button[aria-pressed='true'],
+.wl-presets button[aria-pressed='true'] {
+  border-color: #593981;
+  color: #e3d3ff;
+  background: #2c2042;
+}
+.wl-sections button[aria-pressed='true'] svg {
+  color: #bf9aff;
+}
+.wl-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ba8dff;
+  margin-left: auto;
+  flex: none;
+}
+.wl-body,
+.wl-grid,
+.wl-field,
+.wl-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: start;
+  min-width: 0;
+}
+.wl-body {
+  padding: var(--wl-pad);
+}
+.wl-body h3 {
+  font-size: 14px;
+  font-weight: 570;
+}
+.wl-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.wl-field {
+  gap: 6px;
+}
+.wl-group {
+  padding-block-start: 18px;
+  border-top: 1px solid var(--hair);
+  gap: 13px;
+}
+.wl-choices {
+  gap: 12px 24px;
+}
+.workload .wl-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-direction: row;
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  font-weight: 450;
+}
+.workload .wl-check input {
+  flex-shrink: 0;
+}
+.wl-presets {
+  gap: 6px;
+}
+.wl-presets button {
+  font-size: 12px;
+  padding: 0 12px;
+  min-height: 34px;
+}
+.wl-direct {
+  color: #d7c6f4;
+  font-size: 13px;
+  background: #211a30;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-top: 4px;
+}
+.wl-direct summary {
+  cursor: pointer;
+  font-weight: 570;
+}
+.wl-direct p {
+  margin: 5px 0;
+}
+.wl-history {
+  justify-self: start;
+}
+.wl-review,
+.wl-actions {
+  padding: 17px var(--wl-pad);
+  border-top: 1px solid var(--line);
+}
+.wl-review {
+  background: #191622;
+  color: #d7c9ed;
+}
+.wl-actions {
+  justify-content: flex-end;
+  gap: 12px;
+  align-items: end;
+}
+.wl-actions > label,
+.wl-actions > small {
+  margin-right: auto;
+}
+.wl-actions > label {
+  flex: 1 1 220px;
+  max-width: 410px;
+}
+.wl-actions > small {
+  align-self: center;
+}
+.wl-buttons {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.wl-status {
+  margin: 16px var(--wl-pad);
+}
+.wl-yaml {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 14px 14px;
+  padding: 20px;
+  max-height: none;
+  white-space: pre;
+  overflow-x: auto;
+}
+.wl-targets > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wl-targets > div:first-child {
+  border-top: 1px solid var(--line);
+}
+.wl-target-name {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wl-target-name span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #b6b5c8;
+  font-size: 13px;
+}
+.wl-target-name strong {
+  color: #f4f4f7;
+  font-size: 14px;
+}
+.wl-target-name code {
+  color: #b6b5c8;
+  font-size: 12px;
+}
+@container workload (max-width: 800px) {
+  .wl-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wl-sections {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 14px 14px 0 0;
+    padding: 12px;
+  }
+  .wl-operations {
+    justify-self: stretch;
+  }
+  .wl-operations button {
+    flex: 1 1 auto;
+  }
+  .wl-sections button {
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 7px;
+  }
+}
+@container workload (max-width: 620px) {
+  .wl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wl-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 8px;
+  }
+  .wl-sections button {
+    min-height: 35px;
+  }
+  .wl-actions > label {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .wl-actions {
+    align-items: center;
+  }
+  .wl-operations {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wl-operations button {
+    padding: 0 4px;
+    font-size: 12px;
+    white-space: normal;
+  }
+}
+@container workload (max-width: 350px) {
+  .wl-sections button svg {
+    display: none;
+  }
+  .wl-actions button {
+    white-space: normal;
+    padding-inline: 9px;
+  }
+}

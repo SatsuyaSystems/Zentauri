@@ -1,0 +1,234 @@
+.zstudio,
+.zstack,
+.ztool {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.ztool {
+  padding: var(--panel-x);
+  overflow-wrap: anywhere;
+}
+.ztool h2,
+.zflex,
+.ztabs,
+.ztabs a,
+.ztask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ztool h2,
+.ztool h3,
+.ztool p {
+  margin: 0;
+}
+.ztool p,
+.zline small,
+.ztiles small,
+.ztool small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ztool a,
+.ztiles a,
+.ztabs a,
+.ztask {
+  text-decoration: none;
+}
+.ztool a,
+.ztabs svg,
+.ztool h2 svg,
+.ztiles svg {
+  color: #bc9aff;
+}
+.ztabs {
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #111116;
+}
+.ztabs a {
+  padding: 9px 13px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #cac7d5;
+  border-radius: 8px;
+  gap: 7px;
+}
+.ztabs a[aria-current],
+.ztabs a:hover,
+.zmap > div:nth-child(2) {
+  background: #2e2345;
+  color: #e3d3ff;
+}
+.zflex > input,
+.zflex > label,
+.zflex > h2 {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.zflex select {
+  width: auto;
+  max-width: 100%;
+}
+.ztool .zline {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 15px;
+  text-align: left;
+  border: none;
+  border-top: 1px solid var(--line);
+  color: #e4e3ed;
+  background: none;
+  padding: 14px 5px;
+  width: 100%;
+  font-size: 13px;
+  border-radius: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ztool > .zline + .zline {
+  margin-top: -16px;
+}
+.zline:hover,
+.ztiles a:hover,
+.zmap a:hover {
+  background: var(--hover);
+  color: #ded0ff;
+  border-color: #514265;
+}
+.zline b,
+.zline span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.zline svg {
+  color: #9987bb;
+}
+.ztiles,
+.zplots,
+.zmap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+.ztiles a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  min-width: 0;
+  color: #eeedf6;
+}
+.ztiles svg:first-child {
+  width: 21px;
+  height: 21px;
+}
+.ztiles span {
+  flex: 1;
+  min-width: 0;
+}
+.ztiles strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.zmap {
+  align-items: center;
+  background: linear-gradient(transparent calc(50% - 1px), #654594 50%, transparent calc(50% + 1px));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding: 12px 0;
+}
+.zmap > div {
+  background: var(--bg);
+  border: 1px solid #443853;
+  padding: 14px;
+  border-radius: 10px;
+}
+.zmap a {
+  display: block;
+  color: #ede5ff;
+  padding: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.zplot {
+  width: 100%;
+  height: 100px;
+  border-bottom: 1px solid #514265;
+  background: repeating-linear-gradient(#262630 0, #262630 1px, transparent 1px, transparent 25px);
+}
+.zbad {
+  color: #f394a6;
+}
+.ztask {
+  width: fit-content;
+  padding: 6px 12px;
+  border: 1px solid #473a64;
+  color: #c9b0ff;
+  background: #241b35;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.ztool summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ztool[open] > * + * {
+  margin-top: 12px;
+}
+.ztool pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+@media (max-width: 680px) {
+  .ztool .zline,
+  .zmap {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .zmap {
+    background: none;
+  }
+  .zline > svg {
+    display: none;
+  }
+  .ztiles {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ztiles a {
+    padding: 10px;
+    gap: 5px;
+  }
+  .ztiles svg {
+    display: none;
+  }
+  .ztabs a {
+    padding: 7px;
+  }
+  .ztool .zflex > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 1100px) {
+  .ztabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .ztabs a {
+    justify-content: center;
+  }
+}

@@ -1,0 +1,45 @@
+.games .valheim {
+  --sky: 69 189 185;
+}
+.games .terraria {
+  --sky: 164 112 239;
+}
+.games .satisfactory {
+  --sky: 253 193 82;
+}
+.games .palworld {
+  --sky: 238 123 161;
+}
+.game-builder .game-wide {
+  grid-column: 1 / -1;
+}
+.game-builder .game-fields > label.check {
+  align-self: center;
+  line-height: 1.45;
+}
+.game-secret {
+  display: grid;
+  gap: 8px;
+}
+.game-secret > div {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.game-secret label {
+  flex: 1;
+}
+.game-secret .icon-btn {
+  flex: none;
+  width: 36px;
+  height: 40px;
+  border: 1px solid var(--line);
+}
+@container games (width < 420px) {
+  .game-secret > div {
+    flex-wrap: wrap;
+  }
+  .game-secret label {
+    flex-basis: 100%;
+  }
+}

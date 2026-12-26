@@ -1,0 +1,121 @@
+const apps = [
+  {
+    name: 'Nginx',
+    category:'Web',
+    service: 'web',
+    image: 'nginx:stable-alpine',
+    port: 8181,
+    target: 80,
+    path: '/usr/share/nginx/html',
+    summary: 'Static web server · optional read-only document root',
+  },
+  {
+    name: 'Redis',
+    category:'Data',
+    service: 'cache',
+    image: 'redis:7-alpine',
+    port: 6380,
+    target: 6379,
+    path: '/data',
+    summary: 'Persistent key-value store · append-only storage',
+  },
+  {
+    name: 'Ollama',
+    category:'AI',
+    service: 'inference',
+    image: 'ollama/ollama:latest',
+    port: 11434,
+    target: 11434,
+    path: '/root/.ollama',
+    summary: 'Local model server · persistent models and optional GPU',
+  },
+  { name:'PostgreSQL',category:'Data',service:'db',image:'postgres:16-alpine',port:5432,target:5432,path:'/var/lib/postgresql/data',summary:'Relational database · persistent data and a new administrator password',secret:'POSTGRES_PASSWORD'},
+  { name:'MariaDB',category:'Data',service:'db',image:'mariadb:11',port:3306,target:3306,path:'/var/lib/mysql',summary:'SQL database · dedicated data volume and a new root password',secret:'MARIADB_ROOT_PASSWORD'},
+  { name:'Valkey',category:'Data',service:'cache',image:'valkey/valkey:8-alpine',port:6381,target:6379,path:'/data',summary:'In-memory data store · append-only persistence'},
+  { name:'Grafana',category:'Monitoring',service:'dashboard',image:'grafana/grafana:12',port:3000,target:3000,path:'/var/lib/grafana',summary:'Local dashboards · persistent settings and a new administrator password',secret:'GF_SECURITY_ADMIN_PASSWORD'},
+  { name:'Uptime Kuma',category:'Monitoring',service:'monitor',image:'louislam/uptime-kuma:1',port:3001,target:3001,path:'/app/data',summary:'Service monitoring · finish account setup at first launch'},
+] as const
+export const catalog = apps
+export type BuiltIn = (typeof apps)[number]
+
+/** Keep values out of the generated YAML and shared template. Use literal .env values. */
+export function generateTemplate(
+  app: BuiltIn,
+  port: number,
+  path: string,
+  variables: { key: string; value: string }[],
+  settings?:{cpus:number;memory:number},
+) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error('Choose a host port between 1 and 65535.')
+  if (
+    path &&
+    (!/^\/[A-Za-z0-9._ -]+(?:\/[A-Za-z0-9._ -]+)*$/.test(path) ||
+      path.split('/').some((s) => s === '.' || s === '..') ||
+      path.length > 512)
+  )
+    throw new Error('Enter an absolute data directory without trailing slashes or special characters.')
+  const names = new Set<string>()
+  const env: string[] = []
+  for (const { key, value } of variables) {
+    if (!key && !value) continue
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key) || names.has(key) || /['\\\r\n\x00]/.test(value))
+      throw new Error(
+        'Use distinct environment names and single-line values without apostrophes or backslashes.',
+      )
+    names.add(key)
+    env.push(key + "='" + value + "'")
+  }
+  if(settings && (!Number.isFinite(settings.cpus)||settings.cpus<0.01||settings.cpus>64||!Number.isInteger(settings.memory)||settings.memory<32||settings.memory>65536))
+    throw new Error('Choose a CPU limit between 0.01 and 64 and memory between 32 and 65536 MiB.')
+  if('secret' in app)names.add(app.secret)
+  const web = app.name === 'Nginx'
+  const volume = path
+    ? { type: 'bind', source: path, target: app.path, read_only: web, bind: { create_host_path: false } }
+    : { type: 'volume', source: 'data', target: app.path }
+  const service = {
+    image: app.image,
+    restart: 'unless-stopped',
+    ports: ['127.0.0.1:' + port + ':' + app.target],
+    ...(!web || path ? { volumes: [volume] } : {}),
+    ...(app.name === 'Redis' ? { command: ['redis-server', '--appendonly', 'yes'] } : {}),
+    ...(app.name === 'Valkey' ? { command: ['valkey-server', '--appendonly', 'yes'] } : {}),
+    ...(settings ? {cpus:String(settings.cpus),mem_limit:settings.memory+'m'} : app.name !== 'Ollama' ? { cpus: '0.5', mem_limit: '512m' } : {}),
+    ...(names.size
+      ? { environment: Object.fromEntries([...names].map((key) => [key, '${' + key + '?required}'])) }
+      : {}),
+  }
+  return {
+    name: app.name.toLowerCase().replaceAll(' ','-'),
+    yaml: JSON.stringify(
+      { services: { [app.service]: service }, ...(!web && !path ? { volumes: { data: {} } } : {}) },
+      null,
+      2,
+    ),
+    env: env.join('\n'),
+  }
+}
+
+export function templateKeys(files: string[]) {
+  const keys = new Set<string>()
+  for (const text of files) {
+    // A convenience list, never a substitute for Compose validation. Do not copy
+    // interpolation defaults or arbitrary YAML values into the catalog.
+    for (const match of text.matchAll(/(?<!\$)\$\{([A-Za-z_][A-Za-z_0-9]{0,127})(?=[:?+}\-])/g)) {
+      keys.add(match[1])
+      if (keys.size === 64) return [...keys]
+    }
+  }
+  return [...keys]
+}
+
+export function templateEnv(entries: Record<string, string>) {
+  return Object.entries(entries)
+    .filter(([, v]) => v !== '')
+    .map(([key, value]) => {
+      if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key) || /['\\\r\n\x00]/.test(value))
+        throw new Error('Use single-line values without apostrophes or backslashes.')
+      return key + "='" + value + "'"
+    })
+    .join('\n')
+}

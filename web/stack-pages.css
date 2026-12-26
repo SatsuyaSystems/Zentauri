@@ -1,0 +1,365 @@
+.stack-page {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container: stack-page / inline-size;
+}
+.stack-layout,
+.stack-settings {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(312px, 30%, 410px);
+  align-items: start;
+  gap: var(--gap, 18px);
+}
+.stack-settings {
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+}
+.stack-section {
+  padding: 21px;
+}
+.stack-inset {
+  padding: 0 21px 21px;
+}
+.stack-page .muted {
+  line-height: 1.6;
+}
+.app-icon.stack-symbol svg.lucide,
+.stack-page h2 > svg,
+.stack-trust > svg {
+  color: var(--primary);
+}
+.stack-page h2 > label {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.stack-wrap,
+.stack-page .panel-head {
+  flex-wrap: wrap;
+}
+.stack-grow {
+  margin-right: auto;
+}
+.stack-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+.stack-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.stack-tabs button {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 10px 12px 12px;
+}
+.stack-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+.stack-tabs button:hover {
+  color: #ece7fc;
+}
+.stack-tabs button.active {
+  color: #c2a8ff;
+  border-color: var(--primary);
+}
+.stack-page .stack-editor {
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  padding: 16px;
+  background: #0c0c11;
+  color: #dfd6f4;
+  tab-size: 2;
+  min-height: 200px;
+  caret-color: #b690ff;
+}
+.stack-trust {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.stack-trust > svg {
+  margin-top: 2px;
+}
+.stack-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px 18px;
+}
+.stack-facts dd,
+.stack-facts dt {
+  min-height: 0;
+  margin: 0;
+}
+.stack-facts dd {
+  justify-content: flex-end;
+  text-align: right;
+}
+.stack-facts code {
+  min-width: 0;
+}
+.stack-danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  border-color: #572c39;
+}
+.stack-danger > div {
+  gap: 6px;
+  flex: 1 1 360px;
+}
+.stack-confirm {
+  max-width: 660px;
+}
+.stack-environment {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.stack-environment summary {
+  cursor: pointer;
+  font-weight: 540;
+  color: #d7d4e5;
+}
+.stack-environment summary .pill {
+  margin-left: 5px;
+}
+.stack-library {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stack-library > li {
+  border-top: 1px solid var(--hair);
+  padding: 15px 0;
+}
+.stack-library > li:last-child {
+  padding-bottom: 0;
+}
+.stack-library-name {
+  flex: 1 1 168px;
+  min-width: 0;
+}
+.stack-library-name p {
+  margin-top: 4px;
+}
+.stack-service > .row {
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.stack-service > header.row {
+  padding-block: 9px;
+  background: #ffffff04;
+}
+.stack-service header > .row {
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.stack-service header small {
+  white-space: nowrap;
+}
+.stack-page .controls .icon-btn:not(:last-child) {
+  display: inline-flex;
+}
+.stack-service .service-name {
+  flex: 1 1 250px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.stack-container-state {
+  margin-left: auto;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.stack-container-state .pill {
+  margin-right: 5px;
+}
+.stack-progress > div:last-child {
+  background: #2a2934;
+  height: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 9px;
+}
+.stack-progress span {
+  display: block;
+  background: var(--green);
+  height: 100%;
+}
+@container stack-page (max-width: 860px) {
+  .stack-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stack-details .stack-layout > aside {
+    grid-row: 1;
+  }
+}
+@container stack-page (max-width: 545px) {
+  .stack-section,
+  .stack-service > .row {
+    padding: 15px;
+  }
+  .stack-page .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stack-page .panel-head .search {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .stack-tabs {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .stack-tabs button {
+    padding: 8px;
+  }
+  .stack-tabs button svg {
+    display: none;
+  }
+  .stack-grow {
+    flex-basis: 100%;
+  }
+  .stack-wrap > button {
+    padding-inline: 9px;
+  }
+  .stack-page .stack-editor {
+    padding: 12px;
+    font-size: 12px;
+  }
+}
+@media (min-height: 740px) {
+  @container stack-page (min-width: 861px) {
+    .stack-configuration aside {
+      position: sticky;
+      top: 18px;
+    }
+  }
+}
+.stack-file-review,
+.stack-catalog,
+.stack-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.stack-source-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+}
+.stack-file-review > div,
+.stack-catalog > button,
+.stack-builder {
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: #101017;
+}
+.stack-catalog > button,
+.stack-file-review > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 9px;
+  white-space: normal;
+  text-align: left;
+  min-width: 0;
+}
+.stack-catalog > button:hover {
+  border-color: var(--primary);
+  background: #201933;
+}
+.stack-catalog > button > svg,
+.stack-file-review svg {
+  color: var(--primary);
+}
+.stack-file-review strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.stack-file-review span,
+.stack-catalog > button > span {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.stack-member-review {
+  display: grid;
+  gap: 10px;
+  overflow: auto;
+  max-height: 24vh;
+  white-space: normal;
+}
+.stack-member-review code {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.stack-source-grid p {
+  overflow-wrap: anywhere;
+}
+.stack-page .stack-log-list {
+  max-height: 55vh;
+  overflow: auto;
+}
+.stack-page .stack-log-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.stack-page .stack-log-list label:has(input:disabled){opacity:.6;cursor:default}
+.stack-page .stack-log-list label:has(input:checked) {
+  background: #985cff17;
+}
+.stack-page .stack-log-list small { display:block; }
+.stack-page .stack-lifecycle {
+  display:flex;
+  align-items:stretch;
+  flex-wrap:wrap;
+  gap:12px;
+}
+.stack-page .stack-lifecycle > span {
+  flex: 1 1 135px;
+  min-width:0;
+  padding:12px 14px;
+  border-top: 2px solid var(--primary);
+  background: #9c67ff0d;
+  border-radius: 3px 3px 9px 9px;
+  font-weight:600;
+}
+.stack-page .stack-lifecycle small {display:block; font-weight:400; margin-top:5px}
+.stack-page .stack-lifecycle > [data-state="Ready"] {border-color:#6be0aa}
+.stack-page .stack-lifecycle > :is([data-state="Apply failed"],[data-state="Unhealthy"],[data-state="Timed out"],[data-state="Stopped"]) {border-color:#ff778e}
+.stack-page .stack-categories button { background:transparent;font-size:13px }
+.stack-page .stack-categories button[aria-pressed=true] {border-color:#b78aff70;background:#9c67ff20;color:#decbff}
+.stack-page .stack-catalog > button > .row {color:#b69bff}
+.stack-page .stack-catalog > button > strong {font-size:16px}
+.stack-page .stack-external details {border:1px solid var(--line);border-radius:11px;padding:14px}
+.stack-page .stack-external details[open] > summary{margin-bottom:16px}
+.stack-page .stack-external summary {cursor:pointer;color:#dbcaff}
+.stack-page .stack-external .stack-library{max-height:62vh;overflow:auto}
+.stack-page .stack-revision {display:inline-grid;vertical-align:middle;justify-items:start;gap:12px;margin:6px 12px 6px 0}
+.stack-page .stack-revision .col {width:min(46vw,580px);white-space:normal;overflow-wrap:anywhere}

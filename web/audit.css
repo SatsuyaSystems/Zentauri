@@ -1,0 +1,45 @@
+.audit-actions {
+  flex-wrap: wrap;
+}
+.audit-cleanup {
+  display: grid;
+  gap: 16px;
+  padding: var(--panel-y) var(--panel-x);
+  border-top: 1px solid var(--line);
+  background: #ffffff02;
+}
+.audit-cleanup p {
+  max-width: 82ch;
+  margin-top: 6px;
+}
+.audit-fields {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.audit-fields > label {
+  min-width: 0;
+  flex: 1 1 195px;
+  max-width: 260px;
+}
+.audit-count {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .audit-history .panel-head > .row,
+  .audit-fields > label {
+    width: 100%;
+    max-width: none;
+  }
+  .audit-history .panel-head .search,
+  .audit-history .panel-head select {
+    flex: 1 1 auto;
+  }
+  .audit-actions button:not(.icon-btn) {
+    flex: 1;
+    padding-inline: 8px;
+  }
+}

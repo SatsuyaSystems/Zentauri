@@ -1,0 +1,12 @@
+# Select one trusted directory. Never use /, /srv/zentauri or a secrets directory.
+services:
+  zentauri:
+    environment:
+      ZENTAURI_BROWSE_ROOT: /projects
+    volumes:
+      - type: bind
+        source: ${ZENTAURI_PROJECTS_DIR:?Select an absolute folder for read-only access}
+        target: /projects
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,7 @@
+{
+  "issuer": "keycloak-platform",
+  "groups": {
+    "/zentauri/readers": "Readers",
+    "/zentauri/operators": "Platform operators"
+  }
+}

@@ -1,0 +1,46 @@
+.registry-name {
+  display: grid;
+  line-height: 1.4;
+  min-width: 0;
+  padding-block: 8px;
+}
+.registry-name small {
+  font-weight: 400;
+}
+.controls.registry-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.registry-actions button,
+.registry-actions .action-link {
+  font-size: 13px;
+  padding-inline: 9px;
+}
+@media (min-width: 751px) {
+  .table-wrap .inventory td:has(.registry-actions) {
+    max-width: none;
+  }
+  .inventory-resources .controls.registry-actions {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 420px), (min-width: 751px) and (max-width: 1100px) {
+  .controls.registry-actions svg.lucide {
+    display: none;
+  }
+  .registry-actions button,
+  .registry-actions .action-link {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 750px) {
+  .registry-name,
+  .controls.registry-actions {
+    padding-block: 0;
+  }
+  .inventory-resources .registry-actions .action-link {
+    padding-left: 0;
+  }
+}

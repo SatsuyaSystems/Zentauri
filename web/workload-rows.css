@@ -1,0 +1,35 @@
+.wl-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) 38px;
+  align-items: end;
+  gap: 10px;
+}
+.wl-entry.wl-arg {
+  grid-template-columns: minmax(0, 1fr) 38px;
+}
+.wl-entry > button {
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.wl-entry input,
+.wl-entry select {
+  min-width: 0;
+  width: 100%;
+}
+.wl-group code {
+  overflow-wrap: anywhere;
+}
+@container workload (max-width: 930px) {
+  .wl-entry:not(.wl-arg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .wl-entry:not(.wl-arg) > button {
+    width: 38px;
+    grid-column: 2;
+    justify-self: end;
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "issuer": "okta-platform",
+  "groups": {
+    "Zentauri-Readers": "Readers",
+    "Zentauri-Operators": "Platform operators"
+  }
+}

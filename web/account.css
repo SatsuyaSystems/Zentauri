@@ -1,0 +1,41 @@
+.security {
+  overflow-wrap: anywhere;
+}
+.security .security-group {
+  border-top: 1px solid var(--border, #302b40);
+  padding-top: 12px;
+}
+.security .security-group summary {
+  font-weight: 550;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.security .security-group[open] > * + * {
+  margin-top: 14px;
+}
+.security small {
+  display: block;
+  line-height: 1.55;
+}
+.security .security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.security .security-grid > * {
+  min-width: 0;
+}
+.security .security-grid input:not([type='checkbox']),
+.security .security-grid select {
+  width: 100%;
+  min-width: 0;
+}
+.security .security-grid button {
+  justify-self: start;
+}
+.security .security-principals {
+  max-height: 300px;
+  overflow: auto;
+  padding: 2px 6px;
+}

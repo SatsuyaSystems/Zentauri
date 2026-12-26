@@ -1,0 +1,19 @@
+# Optional, offline-only scanner. See docs/docker-v1.md before enabling.
+services:
+  zentauri:
+    environment:
+      ZENTAURI_TRIVY_BINARY: /opt/zentauri/trivy
+      ZENTAURI_TRIVY_CACHE: /opt/zentauri/trivy-cache
+    volumes:
+      - type: bind
+        source: ${ZENTAURI_TRIVY_HOST_BINARY:-/srv/zentauri/trivy/bin/trivy}
+        target: /opt/zentauri/trivy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ZENTAURI_TRIVY_HOST_CACHE:-/srv/zentauri/trivy/cache}
+        target: /opt/zentauri/trivy-cache
+        read_only: true
+        bind:
+          create_host_path: false

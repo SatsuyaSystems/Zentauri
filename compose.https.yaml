@@ -1,0 +1,44 @@
+services:
+  zentauri:
+    ports: !reset []
+    environment:
+      ZENTAURI_SECURE_COOKIE: "1"
+  gateway:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    entrypoint: [nginx, -g, "daemon off;"]
+    depends_on:
+      zentauri:
+        condition: service_healthy
+    user: "${ZENTAURI_PROXY_UID:-1000}:${ZENTAURI_PROXY_GID:-1000}"
+    labels:
+      io.zentauri.protected: "true"
+    ports:
+      - "${ZENTAURI_HTTPS_BIND:-127.0.0.1}:${ZENTAURI_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./ops/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ops/local.conf:/etc/nginx/zentauri.conf:ro
+      - ./ops/backend.conf:/etc/nginx/backend.conf:ro
+      - type: bind
+        source: ${ZENTAURI_TLS_DIR:?Set ZENTAURI_TLS_DIR to a directory with fullchain.pem and privkey.pem}
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8081/healthz"]
+      interval: 20s
+      timeout: 4s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

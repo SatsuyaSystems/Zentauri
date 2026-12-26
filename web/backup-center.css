@@ -1,0 +1,71 @@
+.backup-center,
+.backup-center > * {
+  min-width: 0;
+}
+.backup-center .tools,
+.backup-center .tabs {
+  flex-wrap: wrap;
+}
+.backup-center small,
+.backup-center li {
+  line-height: 1.55;
+}
+.backup-center .backup-facts,
+.backup-center .backup-fields,
+.backup-center .backup-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--gap);
+  align-items: end;
+}
+.backup-center .backup-fields {
+  grid-template-columns: 1fr 1fr auto;
+}
+.backup-center .backup-facts > div {
+  display: grid;
+  gap: 6px;
+  padding: 13px 15px;
+  border: 1px solid var(--border, #302c41);
+  border-radius: 11px;
+  background: rgba(143, 102, 241, 0.04);
+}
+.backup-center .backup-facts strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.backup-center .backup-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.backup-center .backup-pair > * {
+  min-width: 0;
+}
+.backup-center .backup-pair form > div:last-child {
+  margin-top: auto;
+}
+.backup-center .backup-pair input,
+.backup-center .backup-pair select {
+  min-width: 0;
+  max-width: 100%;
+}
+.backup-center td code {
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.backup-center ol {
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.backup-center li::marker {
+  color: var(--primary);
+  font-weight: 600;
+}
+@media (max-width: 1000px) {
+  .backup-center .backup-fields,
+  .backup-center .backup-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

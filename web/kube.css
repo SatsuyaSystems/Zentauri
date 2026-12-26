@@ -1,0 +1,23 @@
+.kube .panel-head,
+.kube .row {
+  flex-wrap: wrap;
+}
+.kube .panel-head + .panel-head {
+  padding-top: 0;
+}
+.kube .select select {
+  max-width: min(390px, 70vw);
+}
+.kube .quota-cell {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  padding-block: 12px;
+}
+.kube-options {
+  display: grid;
+  padding: 0;
+  border: none;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+}

@@ -1,0 +1,127 @@
+.term-page {
+  container: terminal / inline-size;
+}
+.term-page .term-heading,
+.term-page .term-controls,
+.term-page .term-links,
+.term-page .term-meta,
+.term-page .term-line {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.term-page .term-heading {
+  justify-content: space-between;
+}
+.term-page h2 svg,
+.term-page .term-meta strong {
+  color: var(--primary);
+}
+.term-status {
+  font-size: 12px;
+  color: #c6a9ff;
+  background: #251b36;
+  border-radius: 20px;
+  font-weight: 550;
+  padding: 4px 11px;
+}
+.term-status.writable {
+  color: #ffd2a1;
+  background: #372617;
+}
+.term-status.connected,
+.term-status.readonly {
+  color: #76e3b2;
+  background: #122c25;
+}
+.term-status.ended {
+  color: #cdcbdc;
+  background: #2b2a34;
+}
+.term-page .term-links {
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+  gap: 12px 24px;
+}
+.term-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #ceb6ff;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.term-links a:hover {
+  text-decoration: underline;
+}
+.term-page .term-meta {
+  color: var(--muted);
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 15px 16px;
+  border-radius: 9px;
+  gap: 10px 24px;
+  overflow-wrap: anywhere;
+}
+.term-meta code,
+.term-meta b {
+  color: #f0eef9;
+}
+.term-meta code {
+  margin-right: auto;
+  min-width: 0;
+}
+.term-config {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.term-warning {
+  display: grid;
+  gap: 13px;
+  color: #ffd9ac;
+  background: #271d19;
+  font-size: 13px;
+  border: 1px solid #55392a;
+  border-radius: 9px;
+  padding: 16px;
+}
+.term-page .term-line {
+  align-items: end;
+}
+.term-page .term-line label {
+  flex: 1 1 200px;
+}
+.term-line button {
+  min-height: 39px;
+}
+.term-page pre.term-stream {
+  height: clamp(210px, 36dvh, 530px);
+  color: #ebe8f6;
+}
+.term-page pre.term-stream:empty::before {
+  content: 'Waiting for new output…';
+  color: var(--muted);
+}
+.term-stderr {
+  color: #ffb19b;
+}
+.term-retry {
+  align-self: flex-start;
+}
+@container terminal (max-width:560px) {
+  .term-config {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .term-meta code {
+    width: 100%;
+  }
+  .term-page button {
+    min-height: 42px;
+  }
+}
