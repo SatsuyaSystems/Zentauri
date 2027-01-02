@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { ResourcePage, ResourceParent } from './ResourcePage'
 import { useStackNavigation } from './stackNavigation'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -227,7 +228,7 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
                   setSuccess('')
                 }}
               >
-                {name}{' '}
+                {tr(name)}{' '}
                 {name === 'Groups'
                   ? data?.groups?.length
                   : name === 'Teams'
@@ -237,14 +238,18 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
             ))}
           </div>
           <div className="row" style={wrap}>
-            <SearchBox placeholder={'Search ' + tab.toLowerCase() + '…'} value={query} change={setQuery} />
+            <SearchBox
+              placeholder={tr('Search ' + tab.toLowerCase() + '…')}
+              value={query}
+              change={setQuery}
+            />
             {button}
             <button
               className="primary"
               onClick={() => open(group ? { group: true } : { team })}
               disabled={!data || loading || !!error}
             >
-              <Plus size={16} /> Add {group ? 'group' : team ? 'team' : 'user'}
+              <Plus size={16} /> {tr(group ? 'Add group' : team ? 'Add team' : 'Add user')}
             </button>
           </div>
         </div>
@@ -296,13 +301,13 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
                       {Object.entries(entry.teams).map(([name, role]) => (
                         <span key={'team-' + name} className="pill">
                           <UsersRound size={13} />
-                          {name} · {roleNames[role]}
+                          {name} · {tr(roleNames[role])}
                         </span>
                       ))}
                       {Object.entries(entry.users).map(([name, role]) => (
                         <span key={'user-' + name} className="pill">
                           <UserRound size={13} />
-                          {name} · {roleNames[role]}
+                          {name} · {tr(roleNames[role])}
                         </span>
                       ))}
                       {!Object.keys(entry.users).length && !Object.keys(entry.teams).length && (
@@ -313,14 +318,14 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
                   <td>
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
                       <IconButton
-                        label={'Edit ' + entry.name}
+                        label={tr('Edit') + ' ' + entry.name}
                         disabled={loading || !!error}
                         onClick={() => open({ group: true, entry })}
                       >
                         <Pencil size={16} />
                       </IconButton>
                       <IconButton
-                        label={'Remove ' + entry.name}
+                        label={tr('Remove') + ' ' + entry.name}
                         disabled={loading || !!error}
                         onClick={() => open({ group: true, entry, remove: true })}
                       >
@@ -373,7 +378,7 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
                           ) : Object.keys(grants).length ? (
                             Object.entries(grants).map(([context, role]) => (
                               <span key={context} className="pill">
-                                {context} · {roleNames[role]}
+                                {context} · {tr(roleNames[role])}
                                 {resolved?.resources?.[context]?.limited && ' · Shared only'}
                                 {resolved?.limits?.[context] &&
                                   ' · ' + resolved.limits[context].length + ' IDs only'}
@@ -397,7 +402,7 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
                                   ? 'The demo profile is read-only'
                                   : 'Edit'
                             }
-                            aria-label={'Edit ' + entry.name}
+                            aria-label={tr('Edit') + ' ' + entry.name}
                           >
                             <Pencil size={16} />
                           </button>
@@ -406,7 +411,7 @@ function Accounts({ contexts, call, me, demo, refresh, hash = directoryPage }: P
                             disabled={locked || last || loading || !!error}
                             onClick={() => open({ team, entry, remove: true })}
                             title={last ? 'Keep at least one global administrator' : 'Remove'}
-                            aria-label={'Remove ' + entry.name}
+                            aria-label={tr('Remove') + ' ' + entry.name}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -482,7 +487,7 @@ function GroupEditor({ entry, remove, directory, contexts, call, onSave, onClose
   const [selected, setSelected] = useState(entry?.contexts ?? [])
   const [grants, setGrants] = useState({ users: entry?.users ?? {}, teams: entry?.teams ?? {} })
   const [search, setSearch] = useState('')
-  const title = (remove ? 'Remove' : entry ? 'Edit' : 'Add') + ' environment group'
+  const title = tr((remove ? 'Remove' : entry ? 'Edit' : 'Add') + ' environment group')
   const environments = [...new Set([...contexts, ...(entry?.contexts ?? [])])]
   const principals = [
     ...directory.teams.map((t) => ({ name: t.name, type: 'teams' as const })),
@@ -525,7 +530,7 @@ function GroupEditor({ entry, remove, directory, contexts, call, onSave, onClose
           createOnly: !entry,
         })
       navigation.leave()
-      onSave(name + (remove ? ' was removed.' : entry ? ' was updated.' : ' was added.'))
+      onSave(name + ' ' + tr(remove ? 'was removed.' : entry ? 'was updated.' : 'was added.'))
     } catch (error) {
       setError(message(error))
       setBusy(false)
@@ -533,7 +538,7 @@ function GroupEditor({ entry, remove, directory, contexts, call, onSave, onClose
   }
 
   return (
-    <ResourceParent.Provider value="Users & teams">
+    <ResourceParent.Provider value={tr('Users & teams')}>
       <Frame
         title={title}
         onClose={() => {
@@ -629,7 +634,7 @@ function GroupEditor({ entry, remove, directory, contexts, call, onSave, onClose
                       <option value="">No group role</option>
                       {Object.entries(roleNames).map(([role, label]) => (
                         <option key={role} value={role}>
-                          {label}
+                          {tr(label)}
                         </option>
                       ))}
                     </select>
@@ -680,7 +685,7 @@ function Editor({ team, entry, remove, contexts, directory, call, me, demo, onSa
   const last =
     !!entry && 'admin' in entry && entry.admin && directory.users.filter((user) => user.admin).length === 1
   const noun = team ? 'team' : 'user'
-  const title = (remove ? 'Remove ' : entry ? 'Edit ' : 'Add ') + noun
+  const title = tr((remove ? 'Remove ' : entry ? 'Edit ' : 'Add ') + noun)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -707,7 +712,7 @@ function Editor({ team, entry, remove, contexts, directory, call, me, demo, onSa
           : { name: id, admin, grants, password }
       await call(noun + (remove ? '.remove' : '.save'), args)
       navigation.leave()
-      onSave(id + (remove ? ' was removed.' : entry ? ' was updated.' : ' was added.'))
+      onSave(id + ' ' + tr(remove ? 'was removed.' : entry ? 'was updated.' : 'was added.'))
     } catch (error) {
       setError(message(error))
       setBusy(false)
@@ -715,7 +720,7 @@ function Editor({ team, entry, remove, contexts, directory, call, me, demo, onSa
   }
 
   return (
-    <ResourceParent.Provider value="Users & teams">
+    <ResourceParent.Provider value={tr('Users & teams')}>
       <Frame
         title={title}
         onClose={() => {
@@ -846,12 +851,12 @@ function Editor({ team, entry, remove, contexts, directory, call, me, demo, onSa
                           </option>
                           {Object.entries(roleNames).map(([value, label]) => (
                             <option key={value} value={value}>
-                              {label}
+                              {tr(label)}
                             </option>
                           ))}
                         </select>
                         {Object.hasOwn(inherited, context) && (
-                          <small className="muted">Inherited · {roleNames[inherited[context]]}</small>
+                          <small className="muted">Inherited · {tr(roleNames[inherited[context]])}</small>
                         )}
                       </label>
                     ))}

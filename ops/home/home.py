@@ -12,6 +12,7 @@ import time
 
 from discovery import Advertisement, INTERFACE, LABEL, discover
 from gateway import Gateway, Problem, check_port, ready, write_private
+from sites import Manager
 
 CONTROL = Path("/run/zentauri-home/control.sock")
 IDENTITY = Path("/var/lib/zentauri-home/identity")
@@ -45,12 +46,14 @@ class Controller:
         self.directory = directory
         self.settings = settings or directory / "settings.json"
         self.config = load_settings(self.settings)
+        self.sites = Manager(directory, self.settings.parent)
         self.links = []
         self.proxy = self.ad = None
         self.state, self.message = "disabled", ""
         self.retry_ad = 0
 
     def stop(self, graceful=False):
+        self.sites.stop()
         proxy, ad = self.proxy, self.ad
         self.proxy = self.ad = None
         if proxy:
@@ -76,7 +79,7 @@ class Controller:
             self.links = []
 
     def selected(self, config):
-        return next((n for n in self.links if n["name"] == config["interface"]
+        return next((n for n in self.links if n["networkId"] and n["name"] == config["interface"]
                      and n["networkId"] == config["networkId"]), None)
 
     def active(self):
@@ -89,7 +92,7 @@ class Controller:
             return
         link = self.selected(config)
         if not link or not ready():
-            message = ("Waiting for the trusted network and its router." if not link
+            message = ("Waiting for the saved network. Choose another adapter to switch networks." if not link
                        else "Waiting for the initialized controller on 127.0.0.1:7878.")
             if editing:
                 raise Problem(message)
@@ -130,6 +133,8 @@ class Controller:
             self.state = "error"
             self.message = str(error) if isinstance(error, Problem) else "Cannot start home access. Check the home service."
             print("Home access paused:", type(error).__name__, file=sys.stderr)
+        # An app port conflict must never take down the controller UI.
+        self.sites.tick(self.selected(self.config) if self.active() else None)
 
     def status(self):
         result = dict(self.config, interfaces=self.links, available=True, state=self.state,
@@ -146,7 +151,14 @@ class Controller:
         if not isinstance(request, dict) or set(request) != {"op", "args"} or not isinstance(request["args"], dict):
             raise Problem("Invalid home access request.")
         op, args = request["op"], request["args"]
+        if op in ("sites.status", "sites.save", "sites.sync"):
+            if op == "sites.save":
+                self.tick()
+            return self.sites.action(op, args, self.selected(self.config) if self.active() else None,
+                                     self.config["revision"])
         if op in ("home.status", "home.scan") and not args:
+            if op == "home.scan":
+                self.tick()
             return self.status()
         if args.get("revision") != self.config["revision"]:
             raise Problem("Network settings changed. Refresh and review your changes.")
@@ -174,8 +186,8 @@ class Controller:
 def respond(conn, controller):
     conn.settimeout(1)
     try:
-        line = conn.makefile("rb").readline(4097)
-        if len(line) > 4096 or not line.endswith(b"\n"):
+        line = conn.makefile("rb").readline(32769)
+        if len(line) > 32768 or not line.endswith(b"\n"):
             raise Problem("Invalid control request.")
         reply = controller.action(json.loads(line))
     except Problem as error:

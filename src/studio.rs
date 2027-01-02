@@ -456,6 +456,12 @@ async fn apply(rule: &mut Rule, root: &Path) -> Result<()> {
         rule.status = "Current".into();
         return Ok(());
     }
+    if rule.context == "default"
+        && crate::infra6::gate(root, &rule.image, field(&update, "remote")).is_err()
+    {
+        rule.status = "Held by Update lab policy".into();
+        return Ok(());
+    }
     let new = workloads::action(
         &rule.context,
         "workload.update",
@@ -564,6 +570,7 @@ pub async fn tick(app: &App) {
         .await;
     }
     if app.unrestricted()
+        && !crate::control::maintenance(root)
         && std::env::var_os("ZENTAURI_CHANGE_FILE").is_none()
         && let Ok(_guard) = RUN.try_lock()
         && let Ok(mut list) = rules(root)

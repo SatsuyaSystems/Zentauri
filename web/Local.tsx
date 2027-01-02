@@ -636,6 +636,7 @@ function Cleanup({ readOnly, call, done, close }: Dialog) {
               onChange={(e) =>
                 adjust({
                   kind: e.target.value,
+                  keepGib: e.target.value === 'cache' ? rule.keepGib || 10 : 0,
                   days: Math.max(rule.days, e.target.value === 'cache' ? 1 : 0),
                 })
               }
@@ -657,7 +658,7 @@ function Cleanup({ readOnly, call, done, close }: Dialog) {
           </label>
           {cache ? (
             <label>
-              Keep build cache (GB)
+              Cache budget (GB, 0 for age only)
               <input
                 type="number"
                 min="0"
@@ -733,8 +734,12 @@ function Cleanup({ readOnly, call, done, close }: Dialog) {
               )}
               {cache && (
                 <p>
-                  The scheduled run will prune dangling build cache unused for {rule.days} days and request{' '}
-                  {rule.keepGib} GB of retained cache.
+                  The schedule{' '}
+                  {rule.keepGib > 0
+                    ? 'runs only above ' + rule.keepGib + ' GB and targets that budget'
+                    : 'uses age only'}
+                  . Docker can remove unused cache older than {rule.days} days. Recent and active entries can
+                  keep usage above the budget.
                 </p>
               )}
               <div className="tool-grid">

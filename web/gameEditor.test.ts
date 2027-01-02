@@ -6,6 +6,7 @@ import { guidedRequest, readSettings, type GameStatus, type GameProject } from '
 
 function fixture(game: Game, volume = false) {
   const draft = defaults(game, blank, volume)
+  if (game === 'dst') draft.adminPassword = 'pds-g^test-fixture-not-a-real-token='
   const name = draft.name
   const key = 'world_123456abcdef'
   const source = volume ? name + '_' + key : worldFolder(draft)

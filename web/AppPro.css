@@ -1,0 +1,189 @@
+.qa-card-head,
+.qa-score,
+.qa-score label,
+.qa-groups,
+.qa-groups > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qa-card-head {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.qa-card-head > .qa-title {
+  min-width: 0;
+  flex: 1 1 152px;
+}
+.qa-score {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.qa-score button,
+.qa-score label {
+  margin: 0;
+  padding: 0;
+  min-height: 30px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.qa-score button {
+  min-width: 30px;
+  justify-content: center;
+}
+.qa-score button[aria-pressed='true'],
+.qa-score label:has(option:not([value='0']):checked) {
+  color: var(--primary);
+  border-color: #62449c;
+  background: #211831;
+}
+.qa-score svg {
+  width: 14px;
+  height: 14px;
+}
+.qa-score label {
+  position: relative;
+  display: flex;
+}
+.qa-score label svg {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.qa-score label select {
+  width: auto;
+  min-width: 78px;
+  font-size: 12px;
+  padding: 2px 6px 2px 27px;
+  background: transparent;
+  border: none;
+  height: 28px;
+  min-height: 28px;
+}
+.qa-score select option {
+  background: var(--panel);
+}
+.quick-apps .qa-sort {
+  min-width: 120px;
+  width: auto;
+  max-width: 100%;
+  height: 36px;
+}
+.qa-pro,
+.qa-guide,
+.qa-provenance,
+.qa-tools-list,
+.qa-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qa-pro {
+  max-width: 960px;
+  width: 100%;
+  gap: 16px;
+}
+.qa-pro h2,
+.qa-pro h3,
+.qa-guide h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.qa-pro h3 svg,
+.qa-guide h3 svg {
+  color: var(--primary);
+  width: 18px;
+}
+.qa-guide,
+.qa-provenance,
+.qa-check {
+  padding: 16px;
+  border: 1px solid #302b3e;
+  background: #12101b;
+  border-radius: 10px;
+}
+.qa-guide button[aria-pressed='true'],
+.qa-pro button[aria-pressed='true'] {
+  border-color: #785bb4;
+  color: #ddc8ff;
+  background: #281e3c;
+}
+.qa-pro .qa-shortcuts,
+.qa-guide .qa-shortcuts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qa-pro textarea {
+  width: 100%;
+  font-family: monospace;
+  font-size: 13px;
+}
+.qa-pro code,
+.qa-check code,
+.qa-provenance code,
+.qa-guide code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qa-group-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px 0;
+}
+.qa-group-pick label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--hover);
+  padding: 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  margin: 0;
+}
+.qa-group-pick label:has(:checked) {
+  background: #281e3c;
+}
+.qa-tools-list {
+  max-height: 330px;
+  overflow-y: auto;
+  gap: 6px;
+}
+.qa-tools-list button {
+  justify-content: flex-start;
+  white-space: normal;
+  height: auto;
+  text-align: left;
+}
+.qa-pro .qa-group-pick input {
+  margin: 0;
+  flex: none;
+}
+@container apps (max-width:580px) {
+  .qa-card-head > .qa-title {
+    flex-basis: 100%;
+  }
+  .qa-toolbar .qa-shortcuts {
+    width: 100%;
+  }
+  .qa-guide {
+    padding: 12px;
+  }
+  .qa-pro .qa-shortcuts > * {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 36px;
+  }
+}

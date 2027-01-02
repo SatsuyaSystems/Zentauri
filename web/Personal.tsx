@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useState } from 'react'
 import { KeyRound, Bell, ShieldCheck, RefreshCw, UsersRound } from 'lucide-react'
 import type { Call } from './Resources'
@@ -263,10 +264,14 @@ function ScopeEditor({ call, data, context, session }: ScopeProps) {
 }
 const fields = {
   discord: ['webhook'],
+  gotify: ['endpoint', 'token'],
+  ntfy: ['endpoint', 'topic', 'token'],
   telegram: ['token', 'chat'],
   email: ['host', 'port', 'user', 'password', 'sender', 'recipient'],
 }
 const labels: Record<string, string> = {
+  endpoint: 'Server URL (HTTPS)',
+  topic: 'Private topic',
   webhook: 'Discord webhook URL',
   token: 'Telegram bot token',
   chat: 'Chat ID',
@@ -293,7 +298,15 @@ export function Channels({ call }: { call: Call }) {
       <div className="tabs">
         {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
           <button key={k} className={k === kind ? 'active' : ''} onClick={() => pick(k)}>
-            {k === 'discord' ? 'Discord' : k === 'telegram' ? 'Telegram' : 'Email'}{' '}
+            {k === 'discord'
+              ? 'Discord'
+              : k === 'telegram'
+                ? 'Telegram'
+                : k === 'gotify'
+                  ? 'Gotify'
+                  : k === 'ntfy'
+                    ? 'ntfy'
+                    : 'Email'}{' '}
             {rows?.includes(k) ? '· On' : ''}
           </button>
         ))}
@@ -313,7 +326,11 @@ export function Channels({ call }: { call: Call }) {
         <div className="tool-grid">
           {fields[kind].map((k) => (
             <label key={k}>
-              {labels[k]}
+              {k === 'token' && kind !== 'telegram'
+                ? kind === 'ntfy'
+                  ? 'Access token (optional)'
+                  : 'Application token'
+                : tr(labels[k])}
               {k === 'port' ? (
                 <select name="port">
                   <option value="587">587 · STARTTLS</option>
@@ -332,7 +349,7 @@ export function Channels({ call }: { call: Call }) {
                         : 'text'
                   }
                   autoComplete="off"
-                  required={!['user', 'password'].includes(k)}
+                  required={!['user', 'password'].includes(k) && !(kind === 'ntfy' && k === 'token')}
                 />
               )}
             </label>
@@ -415,7 +432,7 @@ export function WhoCanAccess({
     return [
       {
         user,
-        role: user.admin ? 'Global admin' : roleNames[access.role],
+        role: tr(user.admin ? 'Global admin' : roleNames[access.role]),
         limited: !!access.limits || !!user.resources?.[context]?.limited,
         sources: sources(directory, user, context),
         actions,
@@ -453,10 +470,10 @@ export function WhoCanAccess({
                 <div key={user.name}>
                   <span>
                     <strong>{user.name}</strong> · {role}
-                    {limited && ' · Selected IDs'}
+                    {limited && ' · ' + tr('Selected IDs')}
                     {!user.admin && <small>{sources.join(' · ')}</small>}
                   </span>
-                  <span>{actions.join(' · ')}</span>
+                  <span>{actions.map(tr).join(' · ')}</span>
                 </div>
               ))}
               {!entries.length && <small>No matching accounts.</small>}
@@ -565,21 +582,23 @@ export function PolicySummary({
           {user.name} · {context}
         </strong>
         <span className="pill">
-          {user.admin ? 'Global admin' : access.role ? roleNames[access.role] : 'No role'}
+          {user.admin ? 'Global admin' : access.role ? tr(roleNames[access.role]) : 'No role'}
         </span>
-        {access.limits && <span className="pill">{scope}</span>}
+        {access.limits && <span className="pill">{tr(scope)}</span>}
       </div>
       {demo ? (
         <small>Demo actions stay in this browser. Live Docker operations require a connected server.</small>
       ) : (
         <>
-          {policies.length > 0 && <div className="notice">{policies.join('\n')}</div>}
+          {policies.length > 0 && (
+            <div className="notice">{policies.map((policy) => policy && tr(policy)).join('\n')}</div>
+          )}
           <div className="permission-matrix">
             {rows.map(([action, allowed, yes, no]) => (
               <div key={action}>
-                <span>{action}</span>
+                <span>{tr(action)}</span>
                 <span className={'pill ' + (allowed ? 'good' : '')}>{allowed ? 'Allowed' : 'Blocked'}</span>
-                <small>{allowed ? yes : !access.read ? 'No assigned containers' : no}</small>
+                <small>{tr(allowed ? yes : !access.read ? 'No assigned containers' : no)}</small>
               </div>
             ))}
           </div>

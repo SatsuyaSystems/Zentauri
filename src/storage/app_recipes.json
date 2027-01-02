@@ -1,0 +1,671 @@
+[
+  {
+    "name": "WordPress",
+    "category": "Web",
+    "image": "wordpress:php8.3-apache",
+    "port": 8184,
+    "target": 80,
+    "paths": [
+      "/var/www/html"
+    ],
+    "project": "WordPress/WordPress",
+    "summary": "Publish a site with a private MariaDB database.",
+    "secret": "WORDPRESS_DB_PASSWORD",
+    "hint": "Complete the local installer and create your administrator. The generated password belongs to the database.",
+    "changelog": "https://wordpress.org/news/category/releases/"
+  },
+  {
+    "name": "Gitea",
+    "category": "Development",
+    "image": "docker.gitea.com/gitea:latest",
+    "port": 3030,
+    "target": 3000,
+    "paths": [
+      "/data"
+    ],
+    "project": "go-gitea/gitea",
+    "summary": "Host Git repositories with a built-in SQLite option.",
+    "hint": "Choose SQLite during setup. Use HTTP clone URLs. SSH is not published."
+  },
+  {
+    "name": "Linkding",
+    "category": "Web",
+    "image": "sissbruecker/linkding:latest",
+    "port": 9090,
+    "target": 9090,
+    "paths": [
+      "/etc/linkding/data"
+    ],
+    "project": "sissbruecker/linkding",
+    "summary": "Organize bookmarks with tags and full-text search.",
+    "secret": "LD_SUPERUSER_PASSWORD",
+    "account": "admin",
+    "environment": {
+      "LD_SUPERUSER_NAME": "admin"
+    }
+  },
+  {
+    "name": "Memos",
+    "category": "Productivity",
+    "image": "neosmemo/memos:stable",
+    "port": 5230,
+    "target": 5230,
+    "paths": [
+      "/var/opt/memos"
+    ],
+    "project": "usememos/memos",
+    "summary": "Capture short notes and share selected posts."
+  },
+  {
+    "name": "Actual Budget",
+    "category": "Productivity",
+    "image": "actualbudget/actual-server:latest",
+    "port": 5006,
+    "target": 5006,
+    "paths": [
+      "/data"
+    ],
+    "project": "actualbudget/actual",
+    "summary": "Organize a personal budget and sync local files.",
+    "hint": "Open on localhost or use a trusted HTTPS domain for browser support."
+  },
+  {
+    "name": "Mealie",
+    "category": "Home",
+    "image": "ghcr.io/mealie-recipes/mealie:latest",
+    "port": 9925,
+    "target": 9000,
+    "paths": [
+      "/app/data"
+    ],
+    "project": "mealie-recipes/mealie",
+    "summary": "Collect recipes and plan meals with a local database.",
+    "environment": {
+      "ALLOW_SIGNUP": "true"
+    },
+    "hint": "Create an owner account, then close public sign-ups before sharing."
+  },
+  {
+    "name": "File Browser",
+    "category": "Files",
+    "image": "filebrowser/filebrowser:s6",
+    "port": 8086,
+    "target": 80,
+    "paths": [
+      "/srv",
+      "/config",
+      "/database"
+    ],
+    "project": "filebrowser/filebrowser",
+    "summary": "Browse a dedicated file directory from the web.",
+    "hint": "Check first-run logs for the administrator password. Only the dedicated app directory is shared."
+  },
+  {
+    "name": "Navidrome",
+    "category": "Media",
+    "image": "deluan/navidrome:latest",
+    "port": 4533,
+    "target": 4533,
+    "paths": [
+      "/data",
+      "/music"
+    ],
+    "project": "navidrome/navidrome",
+    "summary": "Stream your personal music collection.",
+    "hint": "Copy albums to the folder mounted at /music and create the administrator in the browser.",
+    "readOnly": [
+      "/music"
+    ]
+  },
+  {
+    "name": "Audiobookshelf",
+    "category": "Media",
+    "image": "ghcr.io/advplyr/audiobookshelf:latest",
+    "port": 13378,
+    "target": 80,
+    "paths": [
+      "/config",
+      "/metadata",
+      "/audiobooks",
+      "/podcasts"
+    ],
+    "project": "advplyr/audiobookshelf",
+    "summary": "Manage audiobooks and podcasts in separate libraries."
+  },
+  {
+    "name": "Komga",
+    "category": "Media",
+    "image": "gotson/komga:latest",
+    "port": 25600,
+    "target": 25600,
+    "paths": [
+      "/config",
+      "/data"
+    ],
+    "project": "gotson/komga",
+    "summary": "Organize digital comics and books.",
+    "memory": 2048,
+    "hint": "Create a user and add /data as a library."
+  },
+  {
+    "name": "Open WebUI",
+    "category": "AI",
+    "image": "ghcr.io/open-webui/open-webui:main",
+    "port": 3080,
+    "target": 8080,
+    "paths": [
+      "/app/backend/data"
+    ],
+    "project": "open-webui/open-webui",
+    "summary": "Chat with models through configurable AI endpoints.",
+    "memory": 2048,
+    "hint": "Create the first administrator and configure an accessible model endpoint. No model is downloaded."
+  },
+  {
+    "name": "Qdrant",
+    "category": "Data",
+    "image": "qdrant/qdrant:latest",
+    "port": 6333,
+    "target": 6333,
+    "paths": [
+      "/qdrant/storage",
+      "/qdrant/snapshots"
+    ],
+    "project": "qdrant/qdrant",
+    "summary": "Store and search embeddings over the HTTP API.",
+    "hint": "The vector API is available locally. Configure authentication before sharing.",
+    "web": false
+  },
+  {
+    "name": "InfluxDB",
+    "category": "Data",
+    "image": "influxdb:2-alpine",
+    "port": 8087,
+    "target": 8086,
+    "paths": [
+      "/var/lib/influxdb2",
+      "/etc/influxdb2"
+    ],
+    "project": "influxdata/influxdb",
+    "summary": "Collect time-series data with the InfluxDB 2 UI.",
+    "hint": "Create an organization, user and bucket in the initial setup wizard."
+  },
+  {
+    "name": "RabbitMQ",
+    "category": "Data",
+    "image": "rabbitmq:4-management",
+    "port": 15672,
+    "target": 15672,
+    "paths": [
+      "/var/lib/rabbitmq"
+    ],
+    "project": "rabbitmq/rabbitmq-server",
+    "summary": "Run a message broker with a management console.",
+    "secret": "RABBITMQ_DEFAULT_PASS",
+    "account": "admin",
+    "environment": {
+      "RABBITMQ_DEFAULT_USER": "admin"
+    },
+    "hostname": "rabbit",
+    "hint": "Use the generated password for the console. AMQP stays internal on port 5672."
+  },
+  {
+    "name": "NATS",
+    "category": "Data",
+    "image": "nats:2-alpine",
+    "port": 4222,
+    "target": 4222,
+    "paths": [
+      "/data"
+    ],
+    "project": "nats-io/nats-server",
+    "summary": "Run a local message bus with JetStream enabled.",
+    "command": [
+      "-js",
+      "-sd",
+      "/data"
+    ],
+    "web": false,
+    "hint": "Connect a NATS client to this local TCP port."
+  },
+  {
+    "name": "Memcached",
+    "category": "Data",
+    "image": "memcached:1.6-alpine",
+    "port": 11211,
+    "target": 11211,
+    "paths": [],
+    "project": "memcached/memcached",
+    "summary": "Cache ephemeral data in memory.",
+    "web": false,
+    "hint": "Connect a Memcached client. Data is lost when the service stops."
+  },
+  {
+    "name": "Distribution Registry",
+    "category": "Development",
+    "image": "registry:3",
+    "port": 5010,
+    "target": 5000,
+    "paths": [
+      "/var/lib/registry"
+    ],
+    "project": "distribution/distribution",
+    "summary": "Store local OCI images and tags.",
+    "web": false,
+    "hint": "Use the loopback address in Docker tags. Configure authentication and TLS before sharing."
+  },
+  {
+    "name": "WireMock",
+    "category": "Development",
+    "image": "wiremock/wiremock:latest",
+    "port": 8193,
+    "target": 8080,
+    "paths": [
+      "/home/wiremock"
+    ],
+    "project": "wiremock/wiremock",
+    "summary": "Mock HTTP endpoints and test client integrations.",
+    "web": false,
+    "hint": "Add JSON mappings under /home/wiremock/mappings or use the local admin API."
+  },
+  {
+    "name": "Mailpit",
+    "category": "Development",
+    "image": "axllent/mailpit:latest",
+    "port": 8025,
+    "target": 8025,
+    "paths": [
+      "/data"
+    ],
+    "project": "axllent/mailpit",
+    "summary": "Preview test email with a web inbox and HTTP API.",
+    "environment": {
+      "MP_DATABASE": "/data/mailpit.db"
+    },
+    "hint": "Use the HTTP API or attach a test app to this stack network for internal SMTP on port 1025."
+  },
+  {
+    "name": "Gotenberg",
+    "category": "Development",
+    "image": "gotenberg/gotenberg:8",
+    "port": 3010,
+    "target": 3000,
+    "paths": [],
+    "project": "gotenberg/gotenberg",
+    "summary": "Convert HTML and office documents to PDF via HTTP.",
+    "web": false,
+    "hint": "Use the conversion API. Documents are processed without a persistent library."
+  },
+  {
+    "name": "Adminer",
+    "category": "Development",
+    "image": "adminer:standalone",
+    "port": 8185,
+    "target": 8080,
+    "paths": [],
+    "project": "vrana/adminer",
+    "summary": "Connect to a database from a lightweight browser UI.",
+    "hint": "Use a database reachable from this container. Localhost inside the app is the app itself."
+  },
+  {
+    "name": "phpMyAdmin",
+    "category": "Development",
+    "image": "phpmyadmin:apache",
+    "port": 8186,
+    "target": 80,
+    "paths": [],
+    "project": "phpmyadmin/phpmyadmin",
+    "summary": "Inspect and query an existing MySQL or MariaDB server.",
+    "environment": {
+      "PMA_ARBITRARY": "1"
+    },
+    "hint": "Enter a database server hostname reachable from this container."
+  },
+  {
+    "name": "IT Tools",
+    "category": "Development",
+    "image": "corentinth/it-tools:latest",
+    "port": 8187,
+    "target": 80,
+    "paths": [],
+    "project": "CorentinTh/it-tools",
+    "summary": "Run developer utilities in your browser."
+  },
+  {
+    "name": "Excalidraw",
+    "category": "Productivity",
+    "image": "excalidraw/excalidraw:latest",
+    "port": 8188,
+    "target": 80,
+    "paths": [],
+    "project": "excalidraw/excalidraw",
+    "summary": "Sketch diagrams on a browser-based whiteboard.",
+    "hint": "Drawings are stored in the browser. Export important work to a file."
+  },
+  {
+    "name": "Draw.io",
+    "category": "Productivity",
+    "image": "jgraph/drawio:latest",
+    "port": 8189,
+    "target": 8080,
+    "paths": [],
+    "project": "jgraph/drawio",
+    "summary": "Create and export diagrams in a browser.",
+    "memory": 1024
+  },
+  {
+    "name": "PlantUML",
+    "category": "Development",
+    "image": "plantuml/plantuml-server:jetty",
+    "port": 8190,
+    "target": 8080,
+    "paths": [],
+    "project": "plantuml/plantuml-server",
+    "summary": "Render diagrams from PlantUML text.",
+    "memory": 1024
+  },
+  {
+    "name": "Kroki",
+    "category": "Development",
+    "image": "yuzutech/kroki:latest",
+    "port": 8191,
+    "target": 8000,
+    "paths": [],
+    "project": "yuzutech/kroki",
+    "summary": "Render diagrams through a local HTTP API.",
+    "web": false,
+    "hint": "Use bundled renderers such as Graphviz. Optional companion renderers are excluded."
+  },
+  {
+    "name": "Swagger UI",
+    "category": "Development",
+    "image": "swaggerapi/swagger-ui:latest",
+    "port": 8192,
+    "target": 8080,
+    "paths": [],
+    "project": "swagger-api/swagger-ui",
+    "summary": "Explore OpenAPI specifications in the browser."
+  },
+  {
+    "name": "OpenSpeedTest",
+    "category": "Monitoring",
+    "image": "openspeedtest/latest:latest",
+    "port": 3011,
+    "target": 3000,
+    "paths": [],
+    "project": "openspeedtest/Speed-Test",
+    "summary": "Measure browser-to-server network throughput."
+  },
+  {
+    "name": "HTTPBin",
+    "category": "Development",
+    "image": "mccutchen/go-httpbin:latest",
+    "port": 8194,
+    "target": 8080,
+    "paths": [],
+    "project": "mccutchen/go-httpbin",
+    "summary": "Exercise HTTP clients against a local request inspector."
+  },
+  {
+    "name": "Whoami",
+    "category": "Monitoring",
+    "image": "traefik/whoami:latest",
+    "port": 8195,
+    "target": 80,
+    "paths": [],
+    "project": "traefik/whoami",
+    "summary": "Check reverse proxy routing and forwarded headers."
+  },
+  {
+    "name": "Heimdall",
+    "category": "Home",
+    "image": "lscr.io/linuxserver/heimdall:latest",
+    "port": 8196,
+    "target": 80,
+    "paths": [
+      "/config"
+    ],
+    "project": "linuxserver/docker-heimdall",
+    "summary": "Build a personal application dashboard.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "FreshRSS",
+    "category": "Web",
+    "image": "lscr.io/linuxserver/freshrss:latest",
+    "port": 8197,
+    "target": 80,
+    "paths": [
+      "/config"
+    ],
+    "project": "linuxserver/docker-freshrss",
+    "summary": "Read and organize RSS subscriptions.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Calibre Web",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/calibre-web:latest",
+    "port": 8083,
+    "target": 8083,
+    "paths": [
+      "/config",
+      "/books"
+    ],
+    "project": "linuxserver/docker-calibre-web",
+    "summary": "Browse an existing Calibre library.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Kavita",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/kavita:latest",
+    "port": 5012,
+    "target": 5000,
+    "paths": [
+      "/config",
+      "/books"
+    ],
+    "project": "linuxserver/docker-kavita",
+    "summary": "Read ebooks, comics and manga.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Syncthing",
+    "category": "Files",
+    "image": "lscr.io/linuxserver/syncthing:latest",
+    "port": 8384,
+    "target": 8384,
+    "paths": [
+      "/config",
+      "/data1",
+      "/data2"
+    ],
+    "project": "linuxserver/docker-syncthing",
+    "summary": "Manage two isolated sync folders using the web UI.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Sonarr",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/sonarr:latest",
+    "port": 8989,
+    "target": 8989,
+    "paths": [
+      "/config",
+      "/tv",
+      "/downloads"
+    ],
+    "project": "linuxserver/docker-sonarr",
+    "summary": "Organize TV libraries and track episodes.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Radarr",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/radarr:latest",
+    "port": 7879,
+    "target": 7878,
+    "paths": [
+      "/config",
+      "/movies",
+      "/downloads"
+    ],
+    "project": "linuxserver/docker-radarr",
+    "summary": "Manage a personal movie library.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Lidarr",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/lidarr:latest",
+    "port": 8686,
+    "target": 8686,
+    "paths": [
+      "/config",
+      "/music",
+      "/downloads"
+    ],
+    "project": "linuxserver/docker-lidarr",
+    "summary": "Organize albums and music metadata.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Prowlarr",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/prowlarr:latest",
+    "port": 9696,
+    "target": 9696,
+    "paths": [
+      "/config"
+    ],
+    "project": "linuxserver/docker-prowlarr",
+    "summary": "Manage indexer connections for media tools.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Bazarr",
+    "category": "Media",
+    "image": "lscr.io/linuxserver/bazarr:latest",
+    "port": 6767,
+    "target": 6767,
+    "paths": [
+      "/config",
+      "/movies",
+      "/tv"
+    ],
+    "project": "linuxserver/docker-bazarr",
+    "summary": "Manage subtitles for movie and TV libraries.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Tautulli",
+    "category": "Monitoring",
+    "image": "lscr.io/linuxserver/tautulli:latest",
+    "port": 8198,
+    "target": 8181,
+    "paths": [
+      "/config"
+    ],
+    "project": "linuxserver/docker-tautulli",
+    "summary": "Monitor an existing Plex Media Server.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "Transmission",
+    "category": "Files",
+    "image": "lscr.io/linuxserver/transmission:latest",
+    "port": 9091,
+    "target": 9091,
+    "paths": [
+      "/config",
+      "/downloads",
+      "/watch"
+    ],
+    "project": "linuxserver/docker-transmission",
+    "summary": "Manage a local BitTorrent client from the browser.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "SABnzbd",
+    "category": "Files",
+    "image": "lscr.io/linuxserver/sabnzbd:latest",
+    "port": 8199,
+    "target": 8080,
+    "paths": [
+      "/config",
+      "/downloads",
+      "/incomplete-downloads"
+    ],
+    "project": "linuxserver/docker-sabnzbd",
+    "summary": "Configure a download client for your Usenet account.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  },
+  {
+    "name": "PairDrop",
+    "category": "Files",
+    "image": "lscr.io/linuxserver/pairdrop:latest",
+    "port": 3012,
+    "target": 3000,
+    "paths": [],
+    "project": "linuxserver/docker-pairdrop",
+    "summary": "Share files between browsers without persistent storage.",
+    "environment": {
+      "PUID": "1000",
+      "PGID": "1000",
+      "TZ": "Etc/UTC"
+    }
+  }
+]

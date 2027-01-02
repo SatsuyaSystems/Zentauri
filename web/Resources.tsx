@@ -1,4 +1,7 @@
-import { ResourceList, usePreference, Favorite, Preferences, toggle } from './ListViews'
+import { ColumnRow, MoveHint, useRange } from './Workspace6'
+import { tr } from './locale'
+import { ContainerIcon, pinned as isPinned, togglePin } from './Desktop'
+import { ResourceList, usePreference, Favorite, Preferences } from './ListViews'
 import { HistoryPanel, CommandPreview } from './Studio'
 import { RegistrySelector, canManage, canManageStack } from './AccountSecurity'
 import { RegistryActions, RegistryIcon } from './RegistryActions'
@@ -7,7 +10,7 @@ import { VersionBadge } from './VersionBadge'
 import { compareUptime } from './uptime'
 import { WhoCanAccess } from './Personal'
 import { ContainerFacts, DiagnosticOutput, Statistics, InventoryDetails } from './Diagnostics'
-import { localImage, tagged } from './imageReferences'
+import { imageChange, localImage, tagged } from './imageReferences'
 import { storageRoute } from './Storage'
 import { useId, lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
@@ -74,7 +77,15 @@ import { StackActions, StackDialog, MembershipButton, type Membership } from './
 import { LocalDialog } from './Local'
 import { ResourcePage } from './ResourcePage'
 import { gpuOverride } from './gpuOverride'
-import { canAct, canCommit, canTransfer, health, editable, containerTabs, resourceHash } from './resourceRoutes'
+import {
+  canAct,
+  canCommit,
+  canTransfer,
+  health,
+  editable,
+  containerTabs,
+  resourceHash,
+} from './resourceRoutes'
 
 const Workloads = lazy(() => import('./Workloads').then(({ Workloads }) => ({ default: Workloads })))
 const Deployment = lazy(() => import('./Deploy').then(({ DeployModal }) => ({ default: DeployModal })))
@@ -144,7 +155,7 @@ function RowMenu({ label, children, text = false }: { label: string; children: R
       <button
         type="button"
         className={text ? 'row-action' : 'icon-btn'}
-        aria-label={'Actions for ' + label}
+        aria-label={tr('Actions for') + ' ' + label}
         popoverTarget={id}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect(),
@@ -160,7 +171,7 @@ function RowMenu({ label, children, text = false }: { label: string; children: R
         }}
       >
         <Ellipsis />
-        {text && 'Actions'}
+        {text && tr('Actions')}
       </button>
       <div
         popover="auto"
@@ -210,7 +221,7 @@ export function Controls({
         onClick={() => open({ op: 'container.' + verb, container: c })}
       >
         {icon}
-        {label}
+        {tr(label)}
       </button>
     )
   const actions = (
@@ -228,13 +239,13 @@ export function Controls({
     <div className="controls">
       {readable && (
         <>
-          <IconButton label={'Logs for ' + c.name} onClick={() => detail('Logs')}>
+          <IconButton label={tr('Logs for') + ' ' + c.name} onClick={() => detail('Logs')}>
             <FileText />
           </IconButton>
-          <IconButton label={'Stats for ' + c.name} onClick={() => detail('Stats')}>
+          <IconButton label={tr('Stats for') + ' ' + c.name} onClick={() => detail('Stats')}>
             <ChartSpline />
           </IconButton>
-          <IconButton label={'Console for ' + c.name} onClick={() => detail('Console')}>
+          <IconButton label={tr('Console for') + ' ' + c.name} onClick={() => detail('Console')}>
             <TerminalIcon />
           </IconButton>
         </>
@@ -288,6 +299,8 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
   const { data, open, operator, admin } = props
   const [q, setQ] = useState(query)
   const prefs = props.scope + (all ? ':overview:' : ':containers:')
+  const [order, setOrder] = usePreference<number[]>(prefs + 'column-order', [])
+  const range = useRange()
   const [dense, setDense] = usePreference(prefs + 'dense', false)
   const [pinned, pin] = usePreference<string[]>(props.scope + ':favorites', [])
   const [hidden, hide] = usePreference<string[]>(prefs + 'columns', [])
@@ -320,11 +333,12 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
             ? Number(a[sort]) - Number(b[sort])
             : String(a[sort]).localeCompare(String(b[sort]))),
     )
-  rows.sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)))
+  rows.sort((a, b) => Number(isPinned(pinned, b)) - Number(isPinned(pinned, a)))
   const visible = all ? rows.slice(0, 5) : rows
   const selectable = visible.filter((c) => !c.protected && operating(props, c))
   const ids = selectable.filter((c) => selected.includes(c.id)).map((c) => c.id)
   const bulk = !all && (operator || !!selectable.length)
+  const arrange = { order, setOrder, fixed: bulk ? 2 : 1, skip: !!all }
   const editableIds = selectable.filter((c) => ids.includes(c.id) && editable(c)).map((c) => c.id)
   return (
     <section className="panel resource-table">
@@ -377,7 +391,9 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
           change={hide}
           dense={dense}
           compact={setDense}
-        ></Preferences>
+        >
+          <MoveHint reset={() => setOrder([])} />
+        </Preferences>
       )}
       {!all && !!props.hiddenIds?.length && (
         <label className="hidden-rule">
@@ -388,6 +404,12 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
       {bulk && ids.length > 0 && (
         <div className="batch row">
           <strong>{ids.length} selected</strong>
+          {ids.length === 2 && <a href={'#/compare?id=' + ids.join('&id=')}>Split view</a>}
+          {props.advanced &&
+            ids.length <= 8 &&
+            ids.every((id) =>
+              data.containers.some((c) => c.id === id && !c.stack && !c.swarmService && !c.protected),
+            ) && <a href={'#/compare?bulk=1&id=' + ids.join('&id=')}>Bulk edit</a>}
           {['start', 'stop', 'restart', 'pause', 'unpause', ...(admin ? ['remove'] : [])].map((v) => (
             <button
               key={v}
@@ -395,7 +417,7 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                 open({ op: 'container.' + v, ids, afterSuccess: () => select([]) })
               }}
             >
-              {v}
+              {tr(v)}
             </button>
           ))}
           {ids.length <= 8 && <button onClick={() => open({ op: 'local.logs', ids })}>Live logs</button>}
@@ -439,7 +461,7 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
           }
         >
           <thead>
-            <tr>
+            <ColumnRow header {...arrange}>
               {bulk && (
                 <th className="select-col">
                   <input
@@ -464,7 +486,7 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                       setSort(k)
                     }}
                   >
-                    {headers[k]}
+                    {tr(headers[k])}
                     {sort === k ? (
                       desc ? (
                         <ArrowDown />
@@ -479,11 +501,12 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
               ))}
               {!all && <th className="col-source">Management</th>}
               <th>Actions</th>
-            </tr>
+            </ColumnRow>
           </thead>
           <tbody>
             {visible.map((c) => (
-              <tr
+              <ColumnRow
+                {...arrange}
                 key={c.id}
                 onContextMenu={(e) => {
                   const target = e.currentTarget.querySelector<HTMLButtonElement>(
@@ -501,11 +524,18 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                   <td onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      aria-label={'Select ' + c.name}
+                      aria-label={tr('Select') + ' ' + c.name}
                       disabled={c.protected || !operating(props, c)}
                       checked={ids.includes(c.id)}
                       onChange={(e) =>
-                        select(e.target.checked ? [...ids, c.id] : ids.filter((k) => k !== c.id))
+                        select(
+                          range(
+                            e.nativeEvent,
+                            c.id,
+                            selectable.map((c) => c.id),
+                            ids,
+                          ),
+                        )
                       }
                     />
                   </td>
@@ -514,8 +544,8 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                   {!all && (
                     <Favorite
                       label={c.name}
-                      active={pinned.includes(c.id)}
-                      click={() => pin(toggle(pinned, c.id))}
+                      active={isPinned(pinned, c)}
+                      click={() => pin(togglePin(pinned, c))}
                     />
                   )}
                   <a
@@ -523,7 +553,7 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                     href={resourceHash({ op: 'detail', container: c })}
                     onClick={(event) => event.stopPropagation()}
                   >
-                    <AppIcon image={c.image} />
+                    <ContainerIcon c={c} scope={props.scope || ''} />
                     <span className="identity-text">
                       <span title={c.name}>{c.name}</span>
                       {!all && (
@@ -565,7 +595,7 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                           ? 'Protected'
                           : c.stackEnrolled || c.enrolled
                             ? 'Tracked'
-                            : originOf(data, c)}
+                            : tr(originOf(data, c))}
                       </small>
                       {props.admin && (
                         <MembershipButton membership={props.membership} data={data} container={c} />
@@ -581,7 +611,7 @@ export function Containers({ all, query = '', ...props }: Props & { all?: () => 
                     transfer={props.advanced && canTransfer(data, c)}
                   />
                 </td>
-              </tr>
+              </ColumnRow>
             ))}
           </tbody>
         </table>
@@ -610,7 +640,7 @@ export function Inventory({
   const remove = (name: string, identity: string) =>
     admin && (
       <IconButton
-        label={'Remove ' + name}
+        label={tr('Remove') + ' ' + name}
         onClick={() => open({ op: type.split('.')[0] + '.remove', name, identity })}
       >
         <Trash2 />
@@ -742,11 +772,11 @@ export function Inventory({
             </span>
           </span>,
           !r.allowed
-            ? 'Blocked by policy'
+            ? tr('Blocked by policy')
             : !r.configured
-              ? 'Public images'
+              ? tr('Public images')
               : demo
-                ? 'Demo entry'
+                ? tr('Demo entry')
                 : 'Docker CLI',
           <RegistryActions entry={r} open={open} admin={admin} demo={demo} />,
         ],
@@ -771,13 +801,15 @@ export function Inventory({
               </span>
             ) : project ? (
               project.imported ? (
-                'Imported'
+                tr('Imported')
               ) : (
                 'Editor'
               )
             ) : (
               <div className="stack-origin">
-                <small>{containers.some((c) => c.stackEnrolled) ? 'Tracked' : stackOrigin(data, name)}</small>
+                <small>
+                  {containers.some((c) => c.stackEnrolled) ? 'Tracked' : tr(stackOrigin(data, name))}
+                </small>
                 {admin && <MembershipButton membership={props.membership} data={data} name={name} />}
               </div>
             ),
@@ -795,7 +827,7 @@ export function Inventory({
             <div className="controls">
               {stackOps(props, name) && <StackActions name={name} members={containers} open={open} />}
               {project && global && <button onClick={() => open({ op: 'deploy.save', name })}>Manage</button>}
-              <IconButton label={'View ' + name} onClick={() => open({ op: 'stack', name })}>
+              <IconButton label={tr('View') + ' ' + name} onClick={() => open({ op: 'stack', name })}>
                 <ChevronRight />
               </IconButton>
             </div>,
@@ -826,7 +858,7 @@ export function Inventory({
   return (
     <section className="panel">
       <div className="panel-head">
-        <SearchBox placeholder={'Search ' + page.toLowerCase() + '…'} value={q} change={search} />
+        <SearchBox placeholder={tr('Search ' + page.toLowerCase() + '…')} value={q} change={search} />
         {page === 'Stacks' && global && (
           <div className="row">
             <button onClick={() => open({ op: 'deploy.templates' })}>App Store</button>
@@ -845,7 +877,7 @@ export function Inventory({
           />
         )}
         <small>
-          {shown.length} {shown.length === 1 ? entity.toLowerCase() : page.toLowerCase()}
+          {shown.length} {tr(shown.length === 1 ? entity.toLowerCase() : page.toLowerCase())}
         </small>
       </div>
       <ResourceList
@@ -923,6 +955,11 @@ export function ResourceView({
           imageId={dialog.imageId}
           close={close}
           saved={done}
+          editCompose={
+            props.advanced
+              ? (yaml) => open({ op: 'deploy.save', appDraft: { yaml, name: '', env: '' } })
+              : undefined
+          }
         />
       </Suspense>
     )
@@ -942,6 +979,7 @@ export function ResourceView({
           limits={props.limits}
           open={open}
           global={global}
+          containers={data.containers}
           members={data.containers.filter((c) => c.stack === name)}
           onRefresh={props.onRefresh}
           projects={data.deployments}
@@ -973,17 +1011,23 @@ export function ResourceView({
   if (op === 'detail' && c) {
     const running = c.state === 'running'
     const override =
-      props.advanced && c.stack && c.service && !c.protected && !c.oneOff &&
-      !data.deployments.some((d) => d.name === c.stack && d.source === 'editor') && gpuOverride(c.service)
+      props.advanced &&
+      c.stack &&
+      c.service &&
+      !c.protected &&
+      !c.oneOff &&
+      !data.deployments.some((d) => d.name === c.stack && d.source === 'editor') &&
+      gpuOverride(c.service)
     const icons = [LayoutDashboard, FileText, ChartSpline, Code2, TerminalIcon, Cable]
     const source = localImage(c, data)
+    const change = imageChange(c, source?.id)
     const showTracking = !c.zentauri && !c.protected && !data.deployments.some((d) => d.name === c.stack)
     const paired = !showTracking && !override && (c.service || c.swarmService)
     return (
       <ResourcePage
         title={c.name}
         onClose={close}
-        icon={<AppIcon image={c.image} />}
+        icon={<ContainerIcon c={c} scope={props.scope || ''} />}
         status={<ContainerStatus c={c} />}
         subtitle={
           <>
@@ -1035,10 +1079,13 @@ export function ResourceView({
                     aria-current={tab === name ? 'page' : undefined}
                   >
                     <Icon />
-                    {name}
+                    {tr(name)}
                   </a>
                 )
               })}
+              {props.advanced && props.scopeContext === 'default' && props.session?.packaged && (
+                <a href={'#/insights?tab=diagnose&id=' + c.id}>Diagnostics</a>
+              )}
             </nav>
             {refresh}
           </div>
@@ -1066,7 +1113,7 @@ export function ResourceView({
                   <div key={label}>
                     <span>
                       <Icon />
-                      {label}
+                      {tr(label)}
                     </span>
                     <strong>{running && c.metricsAvailable !== false ? value : '—'}</strong>
                   </div>
@@ -1099,8 +1146,10 @@ export function ResourceView({
                         ) : (
                           c.imageRef || c.image
                         )}
-                        {source && c.imageId && source.id !== c.imageId && (
-                          <span className="pill warn">Recreate required</span>
+                        {change && (
+                          <span className={'pill ' + change.kind} title={change.note}>
+                            {change.text}
+                          </span>
                         )}
                         <CopyText text={c.imageRef || c.image} />
                       </dd>
@@ -1128,7 +1177,7 @@ export function ResourceView({
                           ? 'Protected'
                           : c.stackEnrolled || c.enrolled
                             ? 'Tracked'
-                            : originOf(data, c)}
+                            : tr(originOf(data, c))}
                       </dd>
                     </div>
                     <div>
@@ -1215,7 +1264,7 @@ export function ResourceView({
               />
             </Suspense>
           ) : (
-            <section className="panel col container-output" aria-label={tab}>
+            <section className="panel col container-output" aria-label={tr(tab)}>
               <DiagnosticOutput
                 key={c.id + tab + (dialog.since ?? '')}
                 c={c}
@@ -1245,11 +1294,16 @@ export function ResourceView({
   const create = Object.values(creates).find((arr) => arr[0] === op)
   const [kind, verb] = op.split('.')
   const danger = ['remove', 'stop', 'logout'].includes(verb)
-  const title =
+  const title = tr(
     create?.[2] ??
-    (verb === 'logout'
-      ? 'Disconnect registry'
-      : verb[0].toUpperCase() + verb.slice(1) + ' ' + (dialog.service ? 'service' : kind) + (ids ? 's' : ''))
+      (verb === 'logout'
+        ? 'Disconnect registry'
+        : verb[0].toUpperCase() +
+          verb.slice(1) +
+          ' ' +
+          (dialog.service ? 'service' : kind) +
+          (ids ? 's' : '')),
+  )
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
@@ -1284,14 +1338,14 @@ export function ResourceView({
       setBusy(false)
     }
   }
-  const Frame = op === 'container.create' ? ResourcePage : Modal
+  const Frame = create ? ResourcePage : Modal
   return (
     <Frame title={title} onClose={() => !busy && close()}>
-      <form onSubmit={submit} className={op === 'container.create' ? 'panel simple-create' : ''}>
+      <form onSubmit={submit} className={create ? 'panel simple-create' : ''}>
         {create ? (
           <>
             <p className="muted">
-              {demo ? 'Demo mode · Changes stay in this tab.' : 'Environment · ' + context}
+              {demo ? 'Demo mode · Changes stay in this tab.' : tr('Environment ·') + ' ' + context}
             </p>
             {kind === 'container' ? (
               <>
@@ -1377,14 +1431,14 @@ export function ResourceView({
             ) : (
               <>
                 <label>
-                  {
+                  {tr(
                     {
                       image: 'Image',
                       registry: 'Registry address',
                       volume: 'Volume name',
                       network: 'Network name',
-                    }[kind]
-                  }
+                    }[kind] ?? '',
+                  )}
                   <input
                     required
                     autoFocus
@@ -1444,7 +1498,7 @@ export function ResourceView({
                 ? eligible.length + ' eligible'
                 : c?.name || (dialog.service ? name + ' / ' + dialog.service : name)}
             </strong>{' '}
-            in <strong>{context}</strong>? {verb === 'remove' && 'This action cannot be undone.'}
+            in <strong>{context}</strong>? {verb === 'remove' && tr('This action cannot be undone.')}
             {ids && (
               <span className="batch-review">
                 {pending?.map((id) => {
@@ -1460,14 +1514,14 @@ export function ResourceView({
                 })}
               </span>
             )}
-            {verb === 'logout' && 'This disconnects the registry for all environments.'}
+            {verb === 'logout' && tr('This disconnects the registry for all environments.')}
             {kind === 'stack' &&
               (verb === 'restart'
                 ? 'Only running containers will restart.'
                 : verb === 'start'
                   ? 'Only stopped or newly created containers will start.'
                   : 'Only running or restarting containers will stop.')}
-            {kind === 'stack' && ' One-off jobs and paused containers are skipped.'}
+            {kind === 'stack' && ' ' + tr('One-off jobs and paused containers are skipped.')}
           </p>
         )}
         {error && (

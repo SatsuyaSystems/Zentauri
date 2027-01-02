@@ -1,0 +1,85 @@
+.archive-center {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, 18px);
+  container: archive / inline-size;
+  overflow-wrap: anywhere;
+}
+.archive-center .panel-head {
+  border-bottom: 1px solid var(--hair);
+}
+.archive-center h2 svg {
+  color: #b896ff;
+}
+.archive-fields,
+.archive-pair,
+.archive-filter {
+  display: grid;
+  align-items: end;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.archive-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--gap, 18px);
+}
+.archive-center .row,
+.archive-actions,
+.archive-file {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.archive-filter {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+.archive-options {
+  max-height: 340px;
+  overflow: auto;
+  display: grid;
+  gap: 9px;
+}
+.archive-options > * {
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--hair);
+}
+.archive-options label:has(input:checked) {
+  border-color: #7454a5;
+  background: #211b2c;
+}
+.archive-options small {
+  display: block;
+}
+.archive-options label > input {
+  flex: none;
+  width: 15px;
+}
+.archive-file {
+  justify-content: space-between;
+}
+.archive-file > span {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.archive-center :where(select, input) {
+  max-width: 100%;
+  min-width: 0;
+}
+@container archive (max-width: 780px) {
+  .archive-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container archive (max-width: 460px) {
+  .archive-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .archive-actions button {
+    width: 100%;
+  }
+}

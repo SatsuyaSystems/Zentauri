@@ -17,6 +17,7 @@ import type { Call, Open } from './Resources'
 import { IconButton, Loading } from './ui'
 import { deferStackNavigation, useStackNavigation } from './stackNavigation'
 import { RecoveryPoints } from './RecoveryPoints'
+import { ArchiveCenter } from './ArchiveCenter'
 import './backup-center.css'
 type Props = { call: Call; open: Open; context: string; readOnly: boolean; session?: Session }
 type ArchiveItem = { id: string; size: number; time: number }
@@ -70,7 +71,7 @@ function date(value: number) {
   return value ? formatDate(value) : '—'
 }
 export function BackupCenter(props: Props) {
-  const [configuration, select] = useState(false)
+  const [view, select] = useState<'points' | 'configuration' | 'archives'>('points')
   const available =
     props.context === 'default' &&
     props.session?.packaged &&
@@ -82,23 +83,38 @@ export function BackupCenter(props: Props) {
     <div className="backup-center col">
       <div className="tabs" role="group" aria-label="Backup type">
         <button
-          className={!configuration ? 'active' : ''}
-          aria-pressed={!configuration}
+          className={view === 'points' ? 'active' : ''}
+          aria-pressed={view === 'points'}
           onClick={() => {
-            if (!deferStackNavigation(() => select(false))) select(false)
+            if (!deferStackNavigation(() => select('points'))) select('points')
           }}
         >
           Recovery points
         </button>
         <button
-          className={configuration ? 'active' : ''}
-          aria-pressed={configuration}
-          onClick={() => select(true)}
+          className={view === 'archives' ? 'active' : ''}
+          aria-pressed={view === 'archives'}
+          onClick={() => {
+            if (!deferStackNavigation(() => select('archives'))) select('archives')
+          }}
+        >
+          Incremental archives
+        </button>
+        <button
+          className={view === 'configuration' ? 'active' : ''}
+          aria-pressed={view === 'configuration'}
+          onClick={() => select('configuration')}
         >
           Configuration
         </button>
       </div>
-      {configuration ? <Configuration {...props} /> : <RecoveryPoints call={props.call} />}
+      {view === 'configuration' ? (
+        <Configuration {...props} />
+      ) : view === 'archives' ? (
+        <ArchiveCenter call={props.call} />
+      ) : (
+        <RecoveryPoints call={props.call} />
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { ChevronDown, Eye, EyeOff, Globe2, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { CopyText, IconButton } from './ui'
-import { newGamePassword, summary, type Draft } from './gameServers'
+import { newGamePassword, summary, type Draft } from './gameServers.ts'
 import {
   games,
   javaServers,
@@ -18,6 +18,53 @@ import {
   deathPenalties,
 } from './gamePresets'
 import './game-fields.css'
+
+const motdColors = [
+  '#000000',
+  '#0000aa',
+  '#00aa00',
+  '#00aaaa',
+  '#aa0000',
+  '#aa00aa',
+  '#ffaa00',
+  '#aaaaaa',
+  '#555555',
+  '#5555ff',
+  '#55ff55',
+  '#55ffff',
+  '#ff5555',
+  '#ff55ff',
+  '#ffff55',
+  '#ffffff',
+]
+function MessagePreview({ value }: { value: string }) {
+  let color = '#aaaaaa'
+  return (
+    <span
+      aria-label="Message preview"
+      style={{
+        padding: 12,
+        borderRadius: 8,
+        background: '#19191d',
+        fontFamily: 'monospace',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {value.split(/(§[a-f0-9r])/i).map((part, i) => {
+        if (i % 2 === 1) {
+          color = part.toLowerCase() === '§r' ? '#aaaaaa' : motdColors[Number.parseInt(part[1], 16)]
+          return null
+        }
+        return (
+          <span key={i} style={{ color }}>
+            {part}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
 
 type Props = { draft: Draft; change: (patch: Partial<Draft>) => void }
 type Option = { [K in keyof Draft]: Draft[K] extends boolean ? K : never }[keyof Draft]
@@ -59,7 +106,7 @@ function GamePassword({ draft, change, admin = false }: Props & { admin?: boolea
       </div>
       <small>
         {admin
-          ? 'Palworld uses this password to save before shutdown. The admin port stays private.'
+          ? 'Use a separate password for game administration. The admin port stays private.'
           : (required ? 'Copy the password before joining. ' : '') +
             'Use a unique password. Anyone with access to the Compose file or container environment can read it.'}
       </small>
@@ -123,20 +170,194 @@ export function GameFields({ draft: d, change }: Props) {
   return (
     <>
       <div className="game-fields">
-        {number(
-          'port',
-          'Host port (' + (satisfactory ? 'TCP + UDP' : g.protocol.toUpperCase()) + ')',
-          valheim || satisfactory || game === 'palworld' ? 1024 : 1,
-          valheim ? 65534 : 65535,
+        {game === 'dst' || game === 'sevendays' ? (
+          <label>
+            Fixed game ports
+            <input
+              readOnly
+              value={game === 'dst' ? '10999–11000, 12346–12347 UDP' : '26900 TCP · 26900–26902 UDP'}
+            />
+          </label>
+        ) : (
+          number(
+            'port',
+            'Host port (' + (satisfactory ? 'TCP + UDP' : g.protocol.toUpperCase()) + ')',
+            [
+              'valheim',
+              'satisfactory',
+              'palworld',
+              'ark',
+              'enshrouded',
+              'rust',
+              'zomboid',
+              'vrising',
+              'cs2',
+            ].includes(game)
+              ? 1024
+              : 1,
+            ['valheim', 'ark', 'rust', 'zomboid', 'vrising'].includes(game) ? 65534 : 65535,
+          )
         )}
-        {valheim ? world : number('players', 'Max players', 1, g.maxPlayers)}
+        {game === 'dst' ? (
+          <label>
+            Klei cluster token
+            <input type="password" autoComplete="off" {...fields('adminPassword')} maxLength={258} />
+          </label>
+        ) : valheim ? (
+          world
+        ) : (
+          number('players', 'Max players', 1, g.maxPlayers)
+        )}
+        {game === 'dst' && (
+          <small className="game-wide">
+            Create a token in your Klei account. It is stored in the Compose file. Edit Cluster_1/cluster.ini
+            in Files for the server name, player cap and password. Steam services can advertise a cluster even
+            with local host ports.
+          </small>
+        )}
+        {game === 'rust' && (
+          <>
+            {number('seed', 'Map seed', 1, 2147483647)}
+            {number('worldSize', 'Map size', 1000, 6000)}
+            {number('autosaveInterval', 'Save every (minutes)', 1, 120)}
+          </>
+        )}
+        {(game === 'vrising' || game === 'zomboid') && (
+          <>
+            {world}
+            {toggle('autoUpdate', 'Update on startup')}
+          </>
+        )}
+        {game === 'cs2' && (
+          <>
+            <label>
+              Starting map
+              <input {...fields('world')} maxLength={40} />
+            </label>
+            {choice('mode', 'Match mode', ['competitive', 'casual', 'deathmatch'])}
+            <small className="game-wide">
+              LAN mode only. Allow at least 60 GB for the installation. RCON and spectator ports stay
+              unpublished.
+            </small>
+          </>
+        )}
+        {['rust', 'zomboid', 'vrising'].includes(game) && (
+          <small className="game-wide">
+            The adjacent UDP port {Number(d.port) + 1} is also required. Configure public visibility and
+            player access in Files before opening host ports.
+          </small>
+        )}
+        {game === 'zomboid' && (
+          <small className="game-wide">
+            Saved games and settings persist. Steam binaries are downloaded again when the container is
+            replaced.
+          </small>
+        )}
+        {['cs2', 'vrising', 'sevendays'].includes(game) && (
+          <small className="game-wide">
+            For a custom path, prepare a writable directory for UID and GID 1000 on the host. Existing files
+            are not reassigned by the installer.
+          </small>
+        )}
+        {['dst', 'sevendays'].includes(game) && (
+          <small className="game-wide">
+            Older community image. Verify game version support before reusing a save.
+          </small>
+        )}
+        {game === 'sevendays' && (
+          <small className="game-wide">
+            Navezgane · Unlisted server. The game save directory persists. Keep a separate copy of any
+            configuration changes outside that directory.
+          </small>
+        )}
+        {game === 'ark' && (
+          <>
+            {number('auxiliary', 'Steam query port (UDP)', 1024, 65535)}
+            {choice('world', 'Map', [
+              'TheIsland',
+              'TheCenter',
+              'ScorchedEarth_P',
+              'Ragnarok',
+              'Aberration_P',
+              'Extinction',
+              'Valguero_P',
+              'CrystalIsles',
+              'LostIsland',
+              'Fjordur',
+            ])}
+            <label className="game-wide">
+              Workshop mod IDs
+              <input {...fields('pack')} placeholder="Comma-separated numeric IDs" />
+            </label>
+            {toggle('autoUpdate', 'Update server and mods at startup')}
+            {toggle('backups', 'Back up on stop and before updates')}
+            <small className="game-wide">
+              ARK also reserves UDP port {Number(d.port) + 1}. Server files and Steam downloads use the game
+              storage. Allow room for these files and backups.
+            </small>
+          </>
+        )}
+        {game === 'enshrouded' && (
+          <small className="game-wide">
+            The dedicated server uses the UDP query port. Set a join password for the default player group and
+            edit additional groups in Files.
+          </small>
+        )}
         {java && (
           <>
-            {choice('server', 'Server type', javaServers)}
+            <label>
+              Server type
+              <select
+                value={d.server}
+                onChange={(e) => change({ server: e.target.value, pack: '', packVersion: '' })}
+              >
+                {javaServers.map((server) => (
+                  <option key={server}>{server}</option>
+                ))}
+              </select>
+            </label>
             <label>
               Minecraft version
               <input {...fields('version')} placeholder="Latest release" maxLength={15} />
             </label>
+            {(d.server === 'Modrinth' || d.server === 'CurseForge') && (
+              <>
+                <label>
+                  {d.server} modpack slug
+                  <input
+                    {...fields('pack')}
+                    placeholder={d.server === 'Modrinth' ? 'cobblemon-fabric' : 'all-the-mods-8'}
+                    maxLength={96}
+                    spellCheck={false}
+                  />
+                </label>
+                <label>
+                  {d.server === 'Modrinth' ? 'Modpack version or ID' : 'Modpack file ID'}
+                  <input
+                    {...fields('packVersion')}
+                    placeholder="Latest compatible release"
+                    maxLength={96}
+                    spellCheck={false}
+                  />
+                </label>
+                <small className="game-wide">
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href={
+                      d.server === 'Modrinth'
+                        ? 'https://modrinth.com/modpacks'
+                        : 'https://www.curseforge.com/minecraft/search?class=modpacks'
+                    }
+                  >
+                    Browse {d.server}
+                  </a>{' '}
+                  and copy the slug from the project URL. The image installs the pack and its loader on
+                  startup. Pin a version to prevent automatic pack changes. Only install trusted packs and
+                  back up existing worlds first.
+                </small>
+              </>
+            )}
           </>
         )}
         {bedrock && (
@@ -201,9 +422,20 @@ export function GameFields({ draft: d, change }: Props) {
           Start with {g.memory} GiB of RAM if available.
         </small>
       )}
-      {(valheim || game === 'palworld' || game === 'terraria' || game === 'factorio') && (
-        <GamePassword draft={d} change={change} />
+      {(valheim ||
+        game === 'cs2' ||
+        game === 'sevendays' ||
+        game === 'palworld' ||
+        game === 'terraria' ||
+        game === 'factorio' ||
+        game === 'ark' ||
+        game === 'enshrouded') && <GamePassword draft={d} change={change} />}
+      {['ark', 'rust', 'zomboid', 'cs2', 'vrising'].includes(game) && (
+        <GamePassword draft={d} change={change} admin />
       )}
+      {game === 'satisfactory' && number('startupBackups', 'Startup backups to retain (optional)', 0, 100)}
+      {game === 'terraria' && number('npcStream', 'NPC stream rate (optional)', 0, 60)}
+      {game === 'palworld' && toggle('playerLogging', 'Log player activity in server logs')}
       {(java || bedrock) && (
         <>
           <h3 className="game-section">
@@ -216,6 +448,29 @@ export function GameFields({ draft: d, change }: Props) {
             {choice('mode', 'Game mode', modes)}
             {choice('difficulty', 'Difficulty', difficulties)}
             {message(java ? 'Message of the day' : 'Display name', d.name)}
+            {java && (
+              <div className="col">
+                <small>Server list preview</small>
+                <MessagePreview value={d.message || d.name} />
+                <div className="v5-row">
+                  {['6', 'a', 'b', 'c', 'd', 'e', 'f', 'r'].map((code) => (
+                    <button
+                      type="button"
+                      key={code}
+                      disabled={d.message.length > 98}
+                      title={'Append §' + code}
+                      style={{
+                        color: code === 'r' ? undefined : motdColors[Number.parseInt(code, 16)],
+                        padding: '4px 8px',
+                      }}
+                      onClick={() => change({ message: d.message + '§' + code })}
+                    >
+                      {code === 'r' ? 'Reset' : '§' + code}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label>
               {java ? 'Whitelist' : 'Allowlist'}
               <input
@@ -253,6 +508,7 @@ export function GameFields({ draft: d, change }: Props) {
               {java && (
                 <>
                   {number('spawnProtection', 'Spawn protection (blocks)', 0, 1024)}
+                  {number('sleep', 'Sleep when empty (minutes)', 0, 1440)}
                   <label>
                     Java runtime
                     <select {...fields('runtime')}>
@@ -269,6 +525,8 @@ export function GameFields({ draft: d, change }: Props) {
               )}
               <small className="game-wide">
                 Set the idle timeout to 0 to keep inactive players connected.
+                {java &&
+                  ' Sleep pauses the Java process when nobody is online. Connecting wakes it. Use 0 to disable sleep.'}
               </small>
             </div>
           </details>

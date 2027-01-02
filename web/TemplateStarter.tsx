@@ -47,7 +47,7 @@ export function TemplateStarter({
             onClick={() => {
               select(t)
               setPort(t.port)
-              setName(t.name.toLowerCase().replaceAll(' ','-'))
+              setName(t.name.toLowerCase().replace(/[ .]/g,'-'))
               setSecret('')
               setCpu(limits ? (t.name==='Ollama'?4:1) : 0)
               setMemory(limits ? (t.name==='Ollama'?8192:['Nginx','Redis','Valkey'].includes(t.name)?128:512) : 0)
@@ -105,15 +105,15 @@ export function TemplateStarter({
         <label>CPU limit<input type="number" step={0.01} min={0.01} max={64} required={limits} placeholder={limits?'Required':'Unlimited'} value={cpus||''} onChange={event=>setCpu(Number(event.target.value))}/></label>
         <label>Memory limit (MiB)<input type="number" min={32} max={65536} required={limits} placeholder={limits?'Required':'Unlimited'} value={memory||''} onChange={event=>setMemory(Number(event.target.value))}/></label>
         {'secret' in app&&!demo&&<label className="wide">{app.secret}<input type="password" autoComplete="new-password" required minLength={12} value={secret} onChange={event=>setSecret(event.target.value)}/><small>Use a unique password. Administrators can read the stored .env file.</small></label>}
-        <label className="wide">
+        {app.path&&<label className="wide">
           Storage
           <select value={storage} onChange={event=>setStorage(event.target.value)}>
             <option value="folder">Zentauri app directory</option>
             <option value="custom">Custom host directory</option>
             <option value="volume">{app.name==='Nginx'?'Use image contents':'Docker volume'}</option>
           </select>
-        </label>
-        {storage==='custom' && <label className="wide">Host directory
+        </label>}
+        {app.path&&storage==='custom' && <label className="wide">Host directory
           <input required value={path} placeholder="/srv/my-app/data" onChange={e=>setPath(e.target.value)}/>
           <small>Use an existing folder on the Docker host.</small>
         </label>}
@@ -169,7 +169,7 @@ export function TemplateStarter({
         </>
       )}
       <div className="notice"><div className="row"><ShieldCheck/> Access preview</div>
-        <p>127.0.0.1:{port} → {app.target}/tcp · {folder?folder+(app.name==='Nginx'?' read only':' writable'):app.name==='Nginx'?'No data mount':'Project volume at '+app.path} · {device?'GPU 0 and driver files':'No requested devices'} · Standard privileges</p>
+        <p>127.0.0.1:{port} → {app.target}/tcp · {!app.path?'No persistent mount':folder?folder+(app.name==='Nginx'?' read only':' writable'):app.name==='Nginx'?'No data mount':'Project volume at '+app.path} · {device?'GPU 0 and driver files':'No requested devices'} · Standard privileges</p>
         <small>Review the YAML before deploying. Keep the port local unless you have configured authentication.</small>
       </div>
       {error && (

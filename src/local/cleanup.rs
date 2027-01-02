@@ -188,6 +188,10 @@ pub(super) async fn action(ctx: &str, op: &str, a: &Value, root: &Path) -> Resul
             .as_array()
             .filter(|v| !v.is_empty() && v.len() <= 100 && a["confirm"] == "REMOVE")
             .ok_or("Select up to 100 images and confirm removal.")?;
+        let pins = crate::clean6::pins(root, ctx)?;
+        if items.iter().any(|i| pins.contains(field(i, "id"))) {
+            return Err("Unpin this image in Storage cleaner first.".into());
+        }
         let available = unused(ctx).await?;
         if !items.iter().all(|i| available.contains(i)) {
             return Err(CHANGED.into());
@@ -229,19 +233,43 @@ pub(super) async fn action(ctx: &str, op: &str, a: &Value, root: &Path) -> Resul
     Ok(json!({}))
 }
 
-async fn scheduled(job: &Schedule) -> Result<String> {
+fn within_budget(size: &str, budget: u32) -> bool {
+    budget > 0 && crate::engine::bytes(size) <= u64::from(budget) * 1_000_000_000
+}
+
+#[cfg(test)]
+#[test]
+fn compares_decimal_cache_budgets() {
+    assert!(within_budget("9.997GB", 10));
+    assert!(within_budget("10GB", 10));
+    assert!(!within_budget("10.2GB", 10));
+    assert!(!within_budget("10GiB", 10));
+    assert!(!within_budget("0B", 0));
+}
+
+async fn scheduled(root: &Path, job: &Schedule) -> Result<String> {
     let ctx = &job.context;
     if engine_id(ctx).await? != job.engine {
         return Err("Docker engine changed. Recreate this schedule.".into());
     }
     if job.rule.kind == "cache" {
+        if job.rule.keep_gib > 0 {
+            let usage = disk(ctx).await;
+            let size = usage["cache"]["size"]
+                .as_str()
+                .ok_or("Could not verify build cache usage. Skipped cleanup.")?;
+            if within_budget(size, job.rule.keep_gib) {
+                return Ok(format!("Skipped · {size} is within the cache budget."));
+            }
+        }
         return prune_cache(ctx, &job.rule).await;
     }
     let at = now();
+    let pins = crate::clean6::pins(root, ctx)?;
     let items = unused(ctx)
         .await?
         .into_iter()
-        .filter(|item| job.rule.matches(item, at, true))
+        .filter(|item| !pins.contains(field(item, "id")) && job.rule.matches(item, at, true))
         .take(20)
         .collect::<Vec<_>>();
     let n = remove(ctx, &items, true).await?;
@@ -265,7 +293,7 @@ pub async fn tick(root: &Path) -> Result<()> {
     jobs[index].next = at + i64::from(jobs[index].hours) * 3600;
     jobs[index].result = "Started. Check image inventory before retrying.".into();
     save_json(root, FILE, &jobs)?;
-    let result = scheduled(&jobs[index]).await;
+    let result = scheduled(root, &jobs[index]).await;
     jobs[index].result = result.clone().unwrap_or_else(|_| {
         "Cleanup failed. Refresh the preview and check the environment.".into()
     });

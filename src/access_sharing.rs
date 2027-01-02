@@ -25,6 +25,8 @@ struct Target {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Share {
+    #[serde(default)]
+    expires: i64,
     target: Target,
     users: BTreeMap<String, Level>,
     teams: BTreeMap<String, Level>,
@@ -173,6 +175,9 @@ impl Directory {
             let mut grants = Vec::new();
             let mut highest = Level::View;
             for r in &space.shares {
+                if r.expires != 0 && r.expires <= Timestamp::now().as_second() {
+                    continue;
+                }
                 let Some(level) = r
                     .users
                     .get(username)
@@ -253,7 +258,17 @@ impl Access {
                     if users.is_empty() && teams.is_empty() {
                         return Err("Select users or teams.".into());
                     }
+                    let expires = args
+                        .get("expires")
+                        .map_or(Some(0), |e| e.as_i64())
+                        .ok_or(INVALID)?;
+                    if expires != 0
+                        && (expires <= Timestamp::now().as_second() || expires > 253402300799)
+                    {
+                        return Err("Use a future expiration.".into());
+                    }
                     space.shares.push(Share {
+                        expires,
                         target,
                         users,
                         teams,
@@ -510,6 +525,32 @@ impl App {
                 .await
             }
             _ => Err(DENIED.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod expiry_tests {
+    use super::*;
+    #[test]
+    fn expired_resource_grant_stops_authorizing_on_the_next_request() {
+        let mut directory = Directory::default();
+        let now = Timestamp::now().as_second();
+        let mut grant:Share=serde_json::from_value(json!({"target":{"kind":"container","name":"specimen","ids":["a".repeat(64)]},"version":"one","teams":{},"users":{"guest":"operate"}})).unwrap();
+        assert_eq!(grant.expires, 0);
+        for (expiry, active) in [(0, true), (now + 120, true), (now - 1, false)] {
+            grant.expires = expiry;
+            directory.spaces.insert(
+                "default".into(),
+                Space {
+                    shares: vec![grant.clone()],
+                    ..Default::default()
+                },
+            );
+            let mut profile = json!({"name":"guest","admin":false,"grants":{}});
+            directory.apply_shares(&mut profile, "guest");
+            assert_eq!(profile["grants"]["default"] == "operator", active);
+            assert_eq!(grants(&profile, "default").len(), usize::from(active));
         }
     }
 }

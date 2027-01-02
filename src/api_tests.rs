@@ -334,8 +334,14 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
     let groups = [
         (1, "snapshot fleet.summary"),
         (4, "agent.list agent.prepare agent.finish agent.remove"),
-        (5, "agent.unknown controller.unknown"),
-        (4, "controller.status controller.check controller.install"),
+        (
+            5,
+            "agent.unknown controller.unknown sites.unknown inspector.unknown archives.unknown tools.unknown",
+        ),
+        (
+            4,
+            "controller.status controller.check controller.install sites.status sites.save inspector.overview inspector.history inspector.measure inspector.schedule inspector.diagnose archives.list archives.files archives.job archives.run archives.lab archives.schedule archives.cancel archives.retention tools.ports tools.migrate tools.dependencies tools.status tools.save tools.remove tools.check tools.forecast tools.crash tools.doctor tools.files",
+        ),
         (
             4,
             "home.status home.scan home.save home.renew activity.clear",
@@ -362,7 +368,7 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
         ),
         (
             4,
-            "storage.gameStatus storage.gameList storage.gameRead storage.gameChunk storage.gameWritePart storage.gameUpload storage.gameMkdir storage.gameSave storage.gameMetadata storage.gameExtract storage.gameRename storage.gameCopy storage.gameMove storage.gameRemove storage.gameBackup storage.gameSchedule storage.gameVerify storage.gameDownload storage.gameRestore storage.gameForget storage.gamePurgePreview storage.gamePurge storage.appList storage.appPurgePreview storage.appPurge",
+            "storage.appDatabase storage.gameWorldList storage.gameAlerts storage.gameStatus storage.gameConsole storage.gameMaintenance storage.gameCheckpoint storage.gameCatalog storage.gamePlayers storage.gameCommands storage.gameClone storage.gameWorldExport storage.gameWorldImport storage.appPorts storage.gameList storage.gameRead storage.gameChunk storage.gameWritePart storage.gameUpload storage.gameMkdir storage.gameSave storage.gameMetadata storage.gameExtract storage.gameRename storage.gameCopy storage.gameMove storage.gameRemove storage.gameBackup storage.gameSchedule storage.gameVerify storage.gameDownload storage.gameRestore storage.gameForget storage.gamePurgePreview storage.gamePurge storage.appList storage.appPurgePreview storage.appPurge",
         ),
         (4, "recovery.list recovery.plan recovery.apply recovery.job"),
         (
@@ -374,7 +380,12 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
         for op in operations.split_whitespace() {
             let r = Request {
                 op: op.into(),
-                context: if op.starts_with("controller.") {
+                context: if op.starts_with("controller.")
+                    || op.starts_with("sites.")
+                    || op.starts_with("inspector.")
+                    || op.starts_with("archives.")
+                    || op.starts_with("tools.")
+                {
                     "default"
                 } else {
                     "east"
@@ -390,6 +401,10 @@ fn permissions_are_context_scoped_and_git_only_applies_even_to_global_admins() {
                     "{op} for role {index}"
                 );
                 let blocked = op.starts_with("controller.")
+                    || op.starts_with("sites.")
+                    || op.starts_with("inspector.")
+                    || op.starts_with("archives.")
+                    || op.starts_with("tools.")
                     || op.starts_with("agent.")
                     || op.starts_with("recovery.")
                     || op.starts_with("storage.game")
@@ -600,6 +615,35 @@ async fn home_access_requires_a_global_admin_browser_and_omits_network_details_f
         "controller.status",
         "controller.check",
         "controller.install",
+        "sites.status",
+        "sites.save",
+        "inspector.overview",
+        "inspector.history",
+        "inspector.measure",
+        "inspector.schedule",
+        "inspector.diagnose",
+        "archives.list",
+        "archives.files",
+        "archives.job",
+        "archives.run",
+        "archives.lab",
+        "archives.schedule",
+        "archives.cancel",
+        "archives.retention",
+        "storage.appDatabase",
+        "storage.gameAlerts",
+        "storage.gameWorldList",
+        "tools.ports",
+        "tools.doctor",
+        "tools.files",
+        "tools.migrate",
+        "tools.dependencies",
+        "tools.status",
+        "tools.save",
+        "tools.remove",
+        "tools.check",
+        "tools.forecast",
+        "tools.crash",
         "agent.list",
         "agent.prepare",
         "agent.finish",
@@ -815,4 +859,85 @@ async fn activity_clear_is_confirmed_scoped_and_preserves_audit() {
         Code::LOCKED,
     )
     .await;
+}
+
+#[test]
+fn unknown_data_format_is_never_overwritten() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("data");
+    drop(App::open(dir.clone()).unwrap());
+    let schema = dir.join("state-format.json");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(&schema).unwrap()).unwrap(),
+        json!({"format":1})
+    );
+    fs::write(&schema, br#"{"format":2}"#).unwrap();
+    assert!(App::open(dir.clone()).is_err());
+    assert_eq!(fs::read(&schema).unwrap(), br#"{"format":2}"#);
+    fs::remove_file(schema).unwrap();
+    assert!(App::open(dir).is_ok());
+}
+
+#[tokio::test]
+async fn session_ids_are_not_credentials_and_revocation_takes_effect() {
+    let f = Fixture::new();
+    let one = f.sign_in(f.setup_payload()).await;
+    let two = f
+        .sign_in(json!({"method":"login","username":"Owner","password":PASSWORD}))
+        .await;
+    let status = |cookie: &str| post_json("/api/auth", json!({"method":"device.status"}), cookie);
+    let (_, devices) = f.send(status(&one), Code::OK).await;
+    let rows = devices["sessions"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    let target = rows.iter().find(|r| r["current"] == false).unwrap();
+    let id = field(target, "id");
+    assert!(!id.is_empty());
+    f.send(status(&format!("zentauri={id}")), Code::FORBIDDEN)
+        .await;
+    f.send(
+        post_json("/api/auth", json!({"method":"device.revoke","id":id}), &one),
+        Code::OK,
+    )
+    .await;
+    f.send(status(&two), Code::FORBIDDEN).await;
+    assert_eq!(
+        f.send(status(&one), Code::OK).await.1["sessions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    f.send(
+        post_json("/api/auth", json!({"method":"device.secrets"}), &one),
+        Code::FORBIDDEN,
+    )
+    .await;
+    f.send(
+        post_json(
+            "/api/auth",
+            json!({"method":"device.register","password":PASSWORD}),
+            "",
+        ),
+        Code::FORBIDDEN,
+    )
+    .await;
+    let (_, challenge) = f
+        .send(
+            post_json("/api/auth", json!({"method":"device.login"}), ""),
+            Code::OK,
+        )
+        .await;
+    assert_eq!(challenge["rpId"], "console.example");
+    let challenge = challenge["challenge"].clone();
+    for _ in 0..2 {
+        f.send(
+            post_json(
+                "/api/auth",
+                json!({"method":"device.finishLogin","challenge":challenge,"credential":{}}),
+                "",
+            ),
+            Code::BAD_REQUEST,
+        )
+        .await;
+    }
 }

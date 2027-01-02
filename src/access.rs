@@ -1,6 +1,12 @@
 //! Local identities, per-environment authorization and audit history.
 #[path = "access_accounts.rs"]
 pub(crate) mod accounts;
+#[path = "access_devices.rs"]
+mod devices;
+#[path = "access_factors.rs"]
+mod factors;
+#[path = "access_rotation.rs"]
+pub(crate) mod rotation;
 #[path = "access_security.rs"]
 pub(crate) mod security;
 #[path = "access_sharing.rs"]
@@ -156,6 +162,10 @@ struct EnvironmentGroup {
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 struct Directory {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    factors: BTreeMap<String, factors::Totp>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    elevations: BTreeMap<String, factors::Elevation>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     activity_since: BTreeMap<String, i64>,
     #[serde(default)]
@@ -345,6 +355,8 @@ impl Directory {
 }
 
 struct Session {
+    id: String,
+    device: String,
     lifetime: Duration,
     name: String,
     issued: Instant,
@@ -444,8 +456,11 @@ pub struct Access {
     dir: PathBuf,
     lock: File,
     directory: Directory,
+    challenges: HashMap<String, devices::Challenge>,
     sessions: HashMap<String, Session>,
     failures: VecDeque<Failure>,
+    otp_failures: VecDeque<Failure>,
+    enrolling: HashMap<String, factors::Pending>,
     audit: VecDeque<Value>,
     audit_revision: String,
     #[cfg(unix)]
@@ -495,8 +510,11 @@ impl Access {
             dir: dir.into(),
             lock,
             directory,
+            challenges: HashMap::new(),
             sessions: HashMap::new(),
             failures: VecDeque::new(),
+            otp_failures: VecDeque::new(),
+            enrolling: HashMap::new(),
             audit,
             audit_revision: Uuid::new_v4().to_string(),
             #[cfg(unix)]
@@ -546,9 +564,9 @@ impl Access {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn login(&mut self, username: &str, password: &str, ip: &str) -> Result<String, String> {
-        self.verify(username, password, ip)?;
-        self.issue_session(username.trim(), false)
+        self.login_factor(username, password, ip, "")
     }
     fn verify(&mut self, username: &str, password: &str, ip: &str) -> Result<(), String> {
         let name = username.trim().to_ascii_lowercase();
@@ -761,6 +779,8 @@ impl Access {
         self.sessions.insert(
             token.clone(),
             Session {
+                id: Uuid::new_v4().simple().to_string(),
+                device: "Browser".into(),
                 name: username.to_owned(),
                 issued: Instant::now(),
                 lifetime: Duration::from_secs(self.session_seconds()),
@@ -837,6 +857,7 @@ impl Access {
                             "That username already exists with different capitalization.".into(),
                         );
                     }
+                    next.elevations.remove(&user.id);
                     user.profile = profile;
                     if !password.is_empty() {
                         user.phc = Some(password_hash(password)?);
@@ -857,7 +878,10 @@ impl Access {
                     .iter()
                     .position(|u| u.profile.name == name)
                     .ok_or("User not found.")?;
-                next.users.remove(index);
+                let removed = next.users.remove(index);
+                next.factors.remove(&removed.id);
+                next.elevations
+                    .retain(|subject, grant| subject != &removed.id && grant.issuer != removed.id);
                 for team in &mut next.teams {
                     team.members.retain(|n| n != name);
                 }

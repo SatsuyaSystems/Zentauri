@@ -1,6 +1,6 @@
 # Image monitor and Update Center
 
-For the controller itself, see [web upgrades](releases.md#update-from-the-web). The [installer](setup.md) is for new hosts. The following workflows update Docker workloads.
+To update Zentauri itself, use the controller section at the top of Update Center or apply your local build with Compose. The following checks cover Docker workloads.
 
 Open **Update Center** as a global administrator and select a Docker environment. Scanning is off by default. Viewing the page loads local inventory and saved results. Registry lookups occur only for tags you explicitly check or monitor.
 
@@ -24,6 +24,8 @@ The first check is due at the next available scheduler pass. The scheduler check
 Enable notifications only after configuring and testing delivery channels. Scheduled checks send a summary when the comparison changes, a new difference appears, a check begins failing or a previous problem clears. Messages include the environment name and counts. They omit image names, digests and raw command output. Delivery is best effort.
 
 ## Update or roll back containers
+
+The interactive update form preselects volume backups. For local editor stacks, **Safe update** can guard deployments, including scheduled updates. Review [the backup, health check and rollback steps](insights.md#guard-an-update) before enabling it. Save bind-mounted data separately.
 
 Choose up to eight standalone containers and select **Update** or **Rollback**. Review the confirmation dialog, image pull choice and rollback availability. Updates can interrupt service. Rollback does not restore changes in mounted data. A separately managed Compose or Swarm workload must be updated through its project. Protected, recovery and paused containers are excluded. The server checks the selected IDs and configuration again before changing workloads. Server policy can disable these controls.
 

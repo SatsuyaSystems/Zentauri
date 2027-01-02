@@ -221,7 +221,21 @@ function Session({ c, context, attach }: Pick<Props, 'c' | 'context'> & { attach
     ws.binaryType = 'arraybuffer'
     let resize: ResizeObserver | undefined
     let failed = false
+    let startupTimer = 0
+    let ready = false
+    let receivedOutput = false
+    const encoder = new TextEncoder()
+    const queued: string[] = []
+    function enableInput() {
+      if (ready || failed || ws.readyState !== WebSocket.OPEN || connection.current?.socket !== ws) return
+      ready = true
+      for (const value of queued) ws.send(encoder.encode(value))
+      queued.length = 0
+      setPhase('connected')
+    }
     const close = () => {
+      clearTimeout(startupTimer)
+      queued.length = 0
       ws.onopen = ws.onclose = ws.onmessage = null
       resize?.disconnect()
       ws.close()
@@ -256,18 +270,29 @@ function Session({ c, context, attach }: Pick<Props, 'c' | 'context'> & { attach
       term.onResize(({ cols, rows }) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify([cols, rows]))
       })
-      const encoder = new TextEncoder()
       term.onData((s) => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(encoder.encode(s))
+        if (ws.readyState !== WebSocket.OPEN) return
+        // Allow the initial cursor-position reply through before releasing typed input.
+        if (!ready && !/^\x1b\[\d+;\d+R$/.test(s)) queued.push(s)
+        else ws.send(encoder.encode(s))
       })
       term.focus()
-      setPhase('connected')
+      // Some programs wait for stdin without printing a prompt.
+      startupTimer = window.setTimeout(enableInput, 1200)
     }
     ws.onmessage = (e) => {
       if (typeof e.data !== 'string') {
         const data = new Uint8Array(e.data)
         if (append) append(data)
-        else terminal.current?.write(data)
+        else if (receivedOutput || ready) terminal.current?.write(data)
+        else {
+          receivedOutput = true
+          terminal.current?.write(data, () => {
+            if (ready || connection.current?.socket !== ws) return
+            clearTimeout(startupTimer)
+            startupTimer = window.setTimeout(enableInput, 80)
+          })
+        }
         return
       }
       switch (e.data) {

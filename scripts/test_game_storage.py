@@ -37,6 +37,18 @@ def test(binary, root, scheduled=False):
     label = "io.zentauri.game-test=" + name
     folder = root / "My game"
     folder.mkdir()
+    # A fixture client checks the Docker exec argv boundary without starting
+    # Minecraft, enabling a network listener or requiring any RCON credentials.
+    rcon = root / "rcon-cli"
+    rcon.write_text("""#!/bin/sh
+[ "$#" -eq 1 ] || exit 1
+case "$1" in
+    list) echo 'There are 2 of a max of 10 players online: Alice, Bob_1' ;;
+    'save-all flush') echo 'Saved the game' ;;
+    *) printf '%s\\n' "$1" ;;
+esac
+""")
+    rcon.chmod(0o755)
     outside = root / "outside"
     outside.write_bytes(secrets.token_bytes(32))
     original = outside.read_bytes()
@@ -67,7 +79,8 @@ def test(binary, root, scheduled=False):
         created_tag = True
         docker("volume", "create", "--label", label, volume)
         created_volume = True
-        game = fixture(extra=("--env", "PRIVATE=" + PRIVATE), short=True)
+        game = fixture(extra=("--env", "PRIVATE=" + PRIVATE, "--mount",
+                              f"type=bind,source={rcon},target=/usr/local/bin/rcon-cli,readonly"), short=True)
         volume_game = fixture("-named", named)
         other = fixture("-other", image=IMAGE)
         protected = fixture("-private", extra=("--label", "io.zentauri.protected=true"))
@@ -116,8 +129,40 @@ def test(binary, root, scheduled=False):
             check(not act("Status")["archives"], "Failed snapshot published")
             print("PASS  exact game identity, protection, read-only, path, symlink and hard-link boundaries", flush=True)
 
+            act("Console", 400, kind="list")
+            act("Maintenance", 400, hours=169, notice=5, backup=True, beforeDeploy=True)
+            act("Maintenance", hours=24, notice=5, backup=True, beforeDeploy=True)
+            schedule = act("Status")["maintenance"]
+            check(schedule["hours"] == 24 and schedule["notice"] == 5 and schedule["beforeDeploy"],
+                  "Game maintenance settings missing")
+            act("Maintenance", hours=0, notice=0, backup=False, beforeDeploy=False)
+            check(not act("Status")["maintenance"], "Game maintenance still active")
+            (folder / "main").mkdir()
+            (folder / "main/level.dat").write_bytes(b"synthetic world")
+            entry, = act("List", path="", filter="main")["entries"]
+            exported = act("WorldExport", world="main", path="test.zip", revision=entry["revision"])
+            transfer = dict(path="test.zip", world="copy", revision=exported["revision"])
+            act("WorldImport", **transfer)
+            act("WorldImport", 400, **transfer)
+            check((folder / "copy/level.dat").read_bytes() == b"synthetic world", "World ZIP failed")
+            for world in ["copy", "main"]:
+                (folder / world / "level.dat").unlink()
+                (folder / world).rmdir()
+            (folder / "test.zip").unlink()
+            print("PASS  Minecraft ZIP round trip, conflict protection and maintenance preferences", flush=True)
+
             docker("start", game)
             check(act("Status")["running"], "Running game not detected")
+            check(act("Console", kind="list")["players"] == ["Alice", "Bob_1"], "Incorrect player list")
+            check(act("Console", kind="allow", player="Bob_1")["output"] == "whitelist add Bob_1",
+                  "Unexpected moderation argument")
+            act("Console", 400, kind="kick", player="@a")
+            act("Console", 400, kind="command", command="--version")
+            act("WorldImport", 400, **transfer)
+            checkpoint = act("Checkpoint")
+            check(act("Verify", id=checkpoint["id"])["sha256"] == checkpoint["sha256"], "Checkpoint failed")
+            act("Forget", id=checkpoint["id"], confirm=name)
+            print("PASS  scoped RCON fixture, moderation validation and verified live checkpoint", flush=True)
             act("List", path="")
             act("Upload", 400, path="running", data="AA==")
             hot = act("Backup")

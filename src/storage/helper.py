@@ -57,7 +57,7 @@ def check_bind(source, app=False):
            (len(parts) > 2 and parts[2] not in ("docker", "containerd", "kubelet", "zentauri"))) and
           (parts[:2] != ["srv", "zentauri"] or
            (not app and len(parts) == 4 and parts[2] == "games") or
-           (app and len(parts) == 5 and parts[2] == "apps" and parts[4] in ("data", "config"))),
+           (app and len(parts) == 5 and parts[2] == "apps" and parts[4] in ("data", "config", "cache", "media", "database", "queue", "models"))),
           "Protected host directory.")
 
 
@@ -203,8 +203,10 @@ def modify(op, req, fd, name, info):
                 os.fchown(out.fileno(), s.st_uid, s.st_gid)
                 os.fchmod(out.fileno(), s.st_mode & 0o777)
                 os.fsync(out.fileno())
-            check(entry(fd, name)["revision"] == info["revision"], "The entry has changed.")
-            os.replace(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+                check(entry(fd, name)["revision"] == info["revision"], "The entry has changed.")
+                os.replace(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+                if GAME:
+                    return dict(revision=revision(os.fstat(out.fileno())))
         elif op == "copy":
             check(s.st_size <= 256 * LIMIT, "Copy supports files up to 256 MiB.")
             with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dst), "wb") as out:
@@ -240,6 +242,24 @@ class folder_source:
 def files(op):
     req = json.load(sys.stdin)
     path = req["path"]
+    if GAME and op in ("WorldExport", "WorldImport"):
+        return transfer_world(op, req)
+    if GAME and op == "WorldList":
+        return game_world_list()
+    if GAME and op == "GameIcon":
+        return set_icon(req)
+    if GAME and op == "GameOwner":
+        fd = directory([])
+        st = os.fstat(fd)
+        check((st.st_dev, st.st_ino) == (req["dev"], req["ino"]) and not os.listdir(fd), "The game directory changed.")
+        os.fchown(fd, 1000, 1000)
+        return {}
+    if GAME and op == "Players":
+        if req.get("report") == "map":
+            return region_map(req)
+        if req.get("report") == "mods":
+            return mod_inventory()
+        return player_stats(req)
     if op == "list":
         fd = directory(parts(path) if path else [])
         cursor = req.get("cursor", "")
@@ -518,6 +538,8 @@ def replace_world(size, checksum):
         old = directory(["original"], parent)
         source = RestoreStream(size)
         restore(incoming, source)
+        if selection is not None:
+            return replace_game_file(incoming, root, selection, source, checksum)
         replacement = os.listdir(incoming)
         check(not any(n.startswith(prefix) for n in replacement), "Invalid restore data.")
         source.authorize(checksum)
@@ -582,8 +604,9 @@ def purge_folder(source, apply):
 
 
 op = sys.argv[1]
-signal.alarm(570 if op in ("backup", "restore", "purgeGame", "purgeApp") else 45)
+signal.alarm(570 if op in ("backup", "restore", "purgeGame", "purgeApp", "WorldExport", "WorldImport") else 45)
 if GAME and op == "restore":
+    selection = json.loads(sys.argv.pop()[7:]) if sys.argv[-1].startswith("region:") else None
     checksum = sys.argv.pop()
     size = int(sys.argv.pop())
 if GAME and len(sys.argv) > 3:

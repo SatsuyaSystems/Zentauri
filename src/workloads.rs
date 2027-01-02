@@ -386,6 +386,20 @@ async fn create(ctx: &str, name: &str, model: &Value) -> Result<String> {
     if !engine::valid_name(ctx) || !engine::valid_name(name) {
         return Err(INVALID.into());
     }
+    let host = &model["HostConfig"];
+    let paths = list(&host["Binds"])
+        .iter()
+        .filter_map(Value::as_str)
+        .filter_map(|s| s.split(':').next())
+        .filter(|s| s.starts_with('/'))
+        .chain(
+            list(&host["Mounts"])
+                .iter()
+                .filter(|v| v["Type"] == "bind")
+                .filter_map(|v| v["Source"].as_str()),
+        )
+        .collect::<Vec<_>>();
+    crate::resilience::verify(ctx, &json!({"paths":paths})).await?;
     let body = serde_json::to_vec(model).map_err(|_| INVALID)?;
     if body.len() > 4 * 1024 * 1024 {
         return Err("Container settings exceed 4 MiB.".into());
@@ -1249,6 +1263,7 @@ async fn ready(ctx: &str, id: &str) -> Result<()> {
     }
 }
 async fn launch(ctx: &str, id: &str) -> Result<()> {
+    crate::resilience::verify(ctx, &json!({"ids":[id]})).await?;
     command(ctx, &["container", "start", id]).await?;
     ready(ctx, id).await
 }
@@ -1384,6 +1399,7 @@ impl Swap {
             policy(ctx, &self.old, &self.old_restart).await?;
         }
         if self.running && !running(&old) {
+            crate::resilience::verify(ctx, &json!({"ids":[&self.old]})).await?;
             command(ctx, &["container", "start", &self.old]).await?;
         }
         Ok(())
@@ -1399,6 +1415,7 @@ async fn switch(
     root: &Path,
     mut store: Store,
     targets: Vec<(Value, Option<Value>)>,
+    expected_image: Option<&str>,
 ) -> Result<Value> {
     let mut steps = Vec::new();
     let result: Result<Value> = async {
@@ -1413,6 +1430,11 @@ async fn switch(
         }
         let mut changed = vec![];
         for step in &mut steps {
+            if let Some(expected) = expected_image
+                && inspect(ctx, &step.candidate).await?["Image"] != expected
+            {
+                return Err("The approved image changed. Run a fresh update test.".into());
+            }
             step.execute(ctx).await?;
             let entry = store.entry(ctx, &step.old);
             entry.id = step.candidate.clone();
@@ -1697,8 +1719,10 @@ async fn update(
     ids: &[&str],
     rollback: bool,
     should_pull: bool,
-    backup_volumes: bool,
+    protection: (bool, Option<&str>),
 ) -> Result<Value> {
+    let (backup_volumes, expected_image) = protection;
+    crate::resilience::verify(ctx, &json!({"ids":ids})).await?;
     let mut targets = vec![];
     for id in ids {
         store.ensure_independent(ctx, id)?;
@@ -1731,7 +1755,7 @@ async fn update(
             *body = Some(build(ctx, Some(v), &Settings::default(), false, pull).await?);
         }
     }
-    switch(ctx, root, store, targets).await
+    switch(ctx, root, store, targets, expected_image).await
 }
 
 fn commit_options(v: &Value, args: &Value) -> Result<Vec<String>> {
@@ -1861,7 +1885,10 @@ async fn change(ctx: &str, op: &str, args: &Value, root: &Path) -> Result<Value>
             &ids,
             rollback,
             args["pull"] != false,
-            args["backupVolumes"] == true,
+            (
+                args["backupVolumes"] == true,
+                args["expectedImage"].as_str(),
+            ),
         )
         .await;
     }
@@ -1910,6 +1937,7 @@ async fn change(ctx: &str, op: &str, args: &Value, root: &Path) -> Result<Value>
             return Err(STALE.into());
         }
         let id = id_arg(args)?;
+        crate::resilience::verify(ctx, &json!({"ids":[id]})).await?;
         let cmd = settings::live_args(&args["spec"], id)?;
         let parts = cmd.iter().map(String::as_str).collect::<Vec<_>>();
         command(ctx, &parts).await?;
@@ -1930,7 +1958,14 @@ async fn change(ctx: &str, op: &str, args: &Value, root: &Path) -> Result<Value>
     )
     .await?;
     if edit {
-        return switch(ctx, root, store, vec![(source.ok_or(STALE)?, Some(body))]).await;
+        return switch(
+            ctx,
+            root,
+            store,
+            vec![(source.ok_or(STALE)?, Some(body))],
+            None,
+        )
+        .await;
     }
     let id = create(ctx, name, &body).await?;
     if args["start"] != false
@@ -2027,7 +2062,7 @@ pub async fn webhook(root: &Path, token: &str) -> Result<(String, String)> {
             })
             .ok_or(HOOK)?;
         let (ctx, id, pull) = (link.context.clone(), link.id.clone(), link.pull);
-        let result = update(&ctx, &root, store, &[&id], false, pull, false).await?;
+        let result = update(&ctx, &root, store, &[&id], false, pull, (false, None)).await?;
         Ok((ctx, text(&result["changed"][0], "name").to_owned()))
     })
     .await

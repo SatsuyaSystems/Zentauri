@@ -166,7 +166,7 @@ install_zentauri() {
   local purple='' reset='' reply mode bind=127.0.0.1 port=7878 secure=0 contexts=default
   local git_only=0 limits=0 restrict=0 registries='' data=/srv/zentauri home_dir=/srv/zentauri/network
   local config="$HOME/.config/zentauri" project=zentauri image=ghcr.io/satsuyasystems/zentauri:stable
-  local existing url
+  local existing url restore_source='' snapshot='' passphrase=''
   local -a root=()
   if [[ -t 1 && -z ${NO_COLOR:-} ]]; then purple=$'\033[1;95m'; reset=$'\033[0m'; fi
   [[ $# == 0 ]] || fail 'Usage: bash install.sh'
@@ -191,13 +191,35 @@ install_zentauri() {
     command -v sudo >/dev/null || fail 'sudo is needed to create the private data directory.'
     root=(sudo)
   fi
-  printf '  1  Normal   Local dashboard, port 7878, default policies\n  2  Custom   Network, monitoring and deployment policies\n\n'
+  printf '  1  Normal   Local dashboard, port 7878, default policies\n  2  Custom   Network, monitoring and deployment policies\n  3  Restore  Offline recovery on a fresh machine\n\n'
   while :; do
     ask 'Installation' 1
     case "$reply" in
       1|normal|Normal) mode=Normal; break ;;
       2|custom|Custom) mode=Custom; customize; break ;;
-      *) printf '  Choose 1 or 2.\n' ;;
+      3|restore|Restore)
+        mode=Restore
+        printf '  Only restore a trusted full controller archive. Its administrators and tasks regain Docker access.\n'
+        printf '  The source must be readable by root and remain unchanged during recovery.\n'
+        ask 'Verified local controller image (use docker load first)' 'zentauri:6.0.0'
+        [[ $reply =~ ^(ghcr.io/satsuyasystems/)?zentauri:[a-zA-Z0-9._-]+$ ]] || fail 'Use a tagged Zentauri controller image.'
+        image=$reply
+        docker image inspect "$image" >/dev/null || fail 'Load the matching controller image before offline recovery.'
+        ask 'Absolute repository path or verified staging directory' '/srv/zentauri-restore'
+        [[ $reply =~ ^(/[a-zA-Z0-9_.-]+)+$ && $(realpath -e -- "$reply") == "$reply" && -d $reply ]] ||
+          fail 'Use an existing absolute path without links, spaces or relative components.'
+        restore_source=$reply
+        [[ $data != "$restore_source"/* ]] || fail 'Provide a separate source directory.'
+        yes_no 'Is this an encrypted Archive Center repository' y
+        if [[ $reply == 1 ]]; then
+          ask 'Full snapshot ID' ''
+          [[ $reply =~ ^[0-9a-f]{64}$ ]] || fail 'Supply the full 64-character snapshot ID.'
+          snapshot=$reply
+        fi
+        ask 'Type RESTORE to trust this source and restore its accounts' ''
+        [[ $reply == RESTORE ]] || fail 'Recovery cancelled.'
+        break ;;
+      *) printf '  Choose 1, 2 or 3.\n' ;;
     esac
   done
   step 'Review' "$mode installation"
@@ -211,14 +233,34 @@ install_zentauri() {
   fi
   yes_no 'Install and start Zentauri' y
   [[ $reply == 1 ]] || { printf '  Cancelled.\n'; return 0; }
-  step '1 / 3' 'Checking Compose and downloading from GHCR'
+  step '1 / 3' 'Checking Compose and controller image'
   temp=$(mktemp -d /tmp/zentauri-install.XXXXXXXX)
   trap 'rm -f -- "$temp/compose.yaml" "$temp/.env"; rmdir -- "$temp"' EXIT
   compose_template > "$temp/compose.yaml"
+  if [[ $mode == Restore ]]; then
+    sed -i "s|^    image: .*|    image: $image|" "$temp/compose.yaml"
+  fi
   write_env > "$temp/.env"
   local -a preview=(docker compose --env-file "$temp/.env" -p "$project" -f "$temp/compose.yaml")
   [[ $("${preview[@]}" config --images) == "$image" ]] || fail 'Unexpected image in the Compose configuration.'
-  "${preview[@]}" pull || fail 'Check Docker connectivity to ghcr.io and the available disk space, then retry.'
+  if [[ $mode == Restore ]]; then
+    set +x
+    if [[ -n $snapshot ]]; then
+      printf '  Archive passphrase  ' >&3
+      IFS= read -rs passphrase <&3 || fail 'Input closed.'
+      printf '\n' >&3
+      [[ -n $passphrase ]] || fail 'A passphrase is required.'
+    fi
+    "${root[@]}" mkdir -m 0700 -- "$data" <&3
+    printf '%s\n%s\n' "$snapshot" "$passphrase" | docker run --rm -i --pull=never --read-only \
+      --network=none --cap-drop=ALL --security-opt=no-new-privileges:true --tmpfs=/tmp:rw,size=128m \
+      --mount "type=bind,src=$restore_source,dst=/source,readonly" --mount "type=bind,src=$data,dst=/restore" \
+      --entrypoint python3 "$image" -IB /usr/local/lib/zentauri/data6_migration.py prepare ||
+      fail "Recovery stopped before startup. Inspect $data before retrying with an empty destination."
+    unset passphrase
+  else
+    "${preview[@]}" pull || fail 'Check Docker connectivity to ghcr.io and the available disk space, then retry.'
+  fi
   step '2 / 3' 'Preparing private storage and configuration'
   mkdir -p -- "$HOME/.config"
   mkdir -m 0700 -- "$config"
@@ -226,7 +268,7 @@ install_zentauri() {
   rmdir -- "$temp"; trap - EXIT
   cd "$config"
   printf '  Configuration saved. To resume after creating storage: cd %q && docker compose up -d --wait\n' "$config"
-  "${root[@]}" mkdir -m 0700 -- "$data" <&3
+  if [[ $mode != Restore ]]; then "${root[@]}" mkdir -m 0700 -- "$data" <&3; fi
   if [[ $home_dir != "$data/network" ]]; then "${root[@]}" mkdir -m 0700 -- "$home_dir" <&3; fi
   step '3 / 3' 'Starting Zentauri and waiting for the health check'
   docker compose -p "$project" -f compose.yaml up -d --wait --wait-timeout 120 --pull never ||
@@ -235,6 +277,10 @@ install_zentauri() {
   [[ $bind != 0.0.0.0 ]] || url="http://127.0.0.1:$port"
   [[ $secure != 1 ]] || url='Your HTTPS reverse proxy'
   step 'Ready' "$url"
+  if [[ $mode == Restore ]]; then
+    printf '  Sign in with an archived account. Review automation, then restore workloads from Backups.\n'
+    return 0
+  fi
   printf '  Choose Connect Docker and create your administrator.\n  To read the private setup code later:\n  cd %q && docker compose exec -T zentauri cat /data/setup-token\n' "$config"
   yes_no 'Show the setup code in this terminal now' n
   if [[ $reply == 1 ]]; then

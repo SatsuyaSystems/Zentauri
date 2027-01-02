@@ -12,6 +12,22 @@ export function tagged(name: string) {
   return !name.includes('@') && !name.startsWith('sha256:') && /:[^:/]+$/.test(name)
 }
 
+// A moved tag only establishes a difference in IDs, not the age of either build.
+export function imageChange(c: Container, localId?: string) {
+  if (!localId || !c.imageId || c.imageId === localId) return
+  return c.protected
+    ? {
+        text: 'Local tag differs',
+        kind: '',
+        note: 'This protected container uses a different image ID. The tag may point to another build of the same version.',
+      }
+    : {
+        text: 'Recreate required',
+        kind: 'warn',
+        note: 'Recreate the container to use the image currently tagged on this host.',
+      }
+}
+
 export function localImage(c: Container, data: Snapshot) {
   const source = c.imageRef || c.image
   const key = reference(source)

@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import {
   Activity,
@@ -34,7 +35,7 @@ export function StackActions({ name, members, open, service }: Scope) {
   if (targets.some((c) => c.protected)) return <small>Protected</small>
   const control = (verb: string, icon: ReactNode) => (
     <IconButton
-      label={verb + ' ' + (service ? name + ' / ' + service : name)}
+      label={tr(verb) + ' ' + (service ? name + ' / ' + service : name)}
       onClick={() =>
         open({
           op: 'stack.' + verb,
@@ -144,12 +145,12 @@ export function StackDialog({
         </span>
       }
       subtitle={
-        'Docker Compose stack · ' +
+        tr('Docker Compose stack ·') + ' ' +
         services.size +
-        (services.size === 1 ? ' service' : ' services') +
+        ' ' + tr(services.size === 1 ? 'service' : 'services') +
         ' · ' +
         members.length +
-        (members.length === 1 ? ' container' : ' containers')
+        ' ' + tr(members.length === 1 ? 'container' : 'containers')
       }
       onClose={close}
       actions={
@@ -188,7 +189,7 @@ export function StackDialog({
                 <section className="stack-service" key={service}>
                   <header className="row spread">
                     <div className="row">
-                      <strong>{service || 'No service label'}</strong>
+                      <strong>{service || tr('No service label')}</strong>
                       <small>
                         {rows.length} {rows.length === 1 ? 'container' : 'containers'}
                       </small>
@@ -286,7 +287,7 @@ export function StackDialog({
                   <code>{name}</code>
                 </dd>
                 <dt>Source</dt>
-                <dd>{origin}</dd>
+                <dd>{tr(origin)}</dd>
                 {project && (
                   <>
                     {!project.imported && (
@@ -412,7 +413,7 @@ function ImportCompose({
           <FileUp />
         </span>
       }
-      subtitle={'Docker project · ' + name}
+      subtitle={tr('Docker project ·') + ' ' + name}
       onClose={cancel}
     >
       {navigation.confirmation}
@@ -650,7 +651,7 @@ export function MembershipButton({
               })
             : void change()
         }
-        aria-label={label + ' · ' + (container?.name || name)}
+        aria-label={tr(label) + ' · ' + (container?.name || name)}
         title={
           managed
             ? 'Remove the assignment and leave Docker unchanged'
@@ -660,7 +661,7 @@ export function MembershipButton({
         }
       >
         {busy ? <RefreshCw className="spin" /> : managed ? <Unlink /> : <Plus />}
-        {label}
+        {tr(label)}
       </button>
       {error && (
         <div role="alert" className="membership-error">

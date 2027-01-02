@@ -154,7 +154,7 @@ def manage(op, args):
     if op in ("home.status", "home.scan"):
         if info and info["State"]["Running"]:
             try:
-                return call()
+                return call(op)
             except OSError:
                 pass
         return dict(offline(config), state="error",

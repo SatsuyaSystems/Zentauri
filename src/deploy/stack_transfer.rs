@@ -483,6 +483,11 @@ impl Plan {
     async fn install(&mut self, store: &mut Deploy) -> Result<String> {
         let p = &self.dest.before;
         crate::progress::phase("Creating the replacement container");
+        super::verify_storage(
+            &p.context,
+            &mut p.compose(&store.root, &self.dest.revision)?,
+        )
+        .await?;
         let mut cmd = p.compose(&store.root, &self.dest.revision)?;
         cmd.args([
             "up",

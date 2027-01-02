@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useState, useEffect } from 'react'
 import {
   ArrowUpRight,
@@ -124,23 +125,28 @@ export function OverviewTools({ data, call, open, context }: Base & { data: Snap
     .filter((c) => c.state === 'running' && c.metricsAvailable !== false)
     .sort((a, b) => b.cpu - a.cpu)[0]
   const cards = [
-    [Stethoscope, 'Docker Doctor', health.filter((d) => d.alert).length + ' issues', '#/operations/doctor'],
+    [
+      Stethoscope,
+      'Docker Doctor',
+      health.filter((d) => d.alert).length + ' ' + tr('issues'),
+      '#/operations/doctor',
+    ],
     [
       Activity,
       'Highest CPU',
-      cpu ? cpu.name + ' · ' + cpu.cpu.toFixed(1) + '%' : 'No samples',
+      cpu ? cpu.name + ' · ' + cpu.cpu.toFixed(1) + '%' : tr('No samples'),
       cpu ? detail(cpu, 'Stats') : '#/containers',
     ],
-    [Layers3, 'Image changes', updates + ' containers', '#/update-center'],
+    [Layers3, 'Image changes', updates + ' ' + tr('containers'), '#/update-center'],
     [
       HardDrive,
       'Local backup',
       result?.schedule.failed
-        ? 'Backup failed'
+        ? tr('Backup failed')
         : result?.archives.length
           ? ago(result.archives[0].time)
           : result
-            ? 'No snapshots'
+            ? tr('No snapshots')
             : '—',
       '#/backups',
     ],
@@ -152,7 +158,7 @@ export function OverviewTools({ data, call, open, context }: Base & { data: Snap
           <a key={title} className="panel" href={url}>
             <Icon />
             <span>
-              <small>{title}</small>
+              <small>{tr(title)}</small>
               <strong>{value}</strong>
             </span>
             <ArrowUpRight />
@@ -172,14 +178,14 @@ export function Studio(p: Props) {
         {tabs.map(([key, label, Item]) => (
           <a key={key} href={'#/operations/' + key} aria-current={id === key ? 'page' : undefined}>
             <Item />
-            {label}
+            {tr(label)}
           </a>
         ))}
       </nav>
       <section className="ztool panel">
         <h2>
           <Icon />
-          {title}
+          {tr(title)}
         </h2>
         {id === 'doctor' ? (
           <Doctor data={data} call={call} />

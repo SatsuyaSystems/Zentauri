@@ -1,84 +1,22 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, Layers, ListChecks, LoaderCircle, ShieldAlert, Square, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, ListChecks, LoaderCircle, ShieldAlert, Square, Trash2 } from 'lucide-react'
 import type { Call } from './Resources'
 import type { Snapshot } from './model'
-import { AppIcon } from './ui'
-import { resourceHash } from './resourceRoutes'
+import { StoreIcon } from './QuickAppsIcon'
+import { installedState, type Installation } from './quickInstall'
 
-export type Installation = { name: string; app: string; image: string }
 type Target = Installation & { id: string }
 type Plan = Installation & {
   review: string
   network: string
   container: string
+  containers?: string[]
   schedules: number
   revisions: number
   defaultFolder: boolean
   stores: { source: string; target: string; bind: boolean }[]
 }
 type Props = { data: Snapshot; call: Call; blocked: string }
-
-export function InstalledApps({ data, call, blocked, select }: Props & { select: (target: Target) => void }) {
-  const [apps, list] = useState<Installation[]>([])
-  const [issue, warn] = useState('')
-  const projects = data.deployments.map((p) => p.name + ':' + p.revision).join(',')
-  useEffect(() => {
-    if (blocked || !projects) return
-    let active = true
-    warn('')
-    call<Installation[]>('storage.appList').then(
-      (items) => {
-        if (active) list(items)
-      },
-      (e) => {
-        if (active) warn(e.message)
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [projects, call, blocked])
-  if (!projects || blocked) return null
-  if (issue) return <div className="notice">Installed apps unavailable. {issue}</div>
-  if (!apps.length) return null
-  return (
-    <section className="panel qa-installed" aria-label="Installed apps">
-      <h2>
-        Installed apps <small>{apps.length}</small>
-      </h2>
-      {apps.map((entry) => {
-        const members = data.containers.filter((c) => c.stack === entry.name)
-        const member = members.length === 1 ? members[0] : undefined
-        return (
-          <div className="qa-installed-row" key={entry.name}>
-            <div className="qa-title">
-              <AppIcon image={entry.image} />
-              <div>
-                <h3>{entry.name}</h3>
-                <code>{entry.image}</code>
-              </div>
-            </div>
-            <span className={'pill ' + (member?.state === 'running' ? 'good' : '')}>
-              {member?.state || 'Check stack'}
-            </span>
-            <div className="qa-actions">
-              <a className="action-link" href={resourceHash({ op: 'stack', name: entry.name })}>
-                <Layers />
-                Manage stack
-              </a>
-              {member && !member.protected && (
-                <button type="button" onClick={() => select({ ...entry, id: member.id })}>
-                  <Trash2 />
-                  Remove
-                </button>
-              )}
-            </div>
-          </div>
-        )
-      })}
-    </section>
-  )
-}
 
 export function AppRemoval({
   target,
@@ -93,8 +31,8 @@ export function AppRemoval({
   close: (removed?: string) => void
 }) {
   const { name, id } = target
-  const member = data.containers.find((c) => c.id === id && c.stack === name)
-  const stopped = member && ['created', 'exited'].includes(member.state)
+  const { member, members } = installedState(target, data, '', '')
+  const stopped = member && members.every((c) => ['created', 'exited'].includes(c.state))
   const [plan, show] = useState<Plan>()
   const [erase, agree] = useState(false)
   const [confirm, type] = useState('')
@@ -106,7 +44,9 @@ export function AppRemoval({
     warn('')
     try {
       if (!stopped) {
-        await call('container.stop', { id })
+        for (const c of [member, ...members.filter((m) => m.id !== id)]) {
+          if (c && !['created', 'exited'].includes(c.state)) await call('container.stop', { id: c.id })
+        }
         await refresh()
         work('Checking storage…')
       }
@@ -136,7 +76,10 @@ export function AppRemoval({
     }
   }
   const problem =
-    blocked || (!member ? 'This container has changed. Reopen the installation from the App Store.' : '')
+    blocked ||
+    (!member || member.id !== id || members.some((c) => c.protected)
+      ? 'This container has changed. Reopen the installation from the App Store.'
+      : '')
   return (
     <div className="quick-apps">
       <button className="link" disabled={!!stage} onClick={() => close()}>
@@ -144,7 +87,7 @@ export function AppRemoval({
         All apps
       </button>
       <div className="qa-title">
-        <AppIcon image={target.image} />
+        <StoreIcon name={target.app} image={target.image} />
         <div>
           <h2>Remove {name}</h2>
           <code>{target.image}</code>
@@ -171,7 +114,7 @@ export function AppRemoval({
           <p>
             {stopped
               ? 'Check the storage, network and configuration that belong to this installation.'
-              : 'Reviewing removal stops the app and disconnects its clients. If you cancel, the app stays stopped.'}{' '}
+              : 'Reviewing removal stops all app services and disconnects their clients. If you cancel, the app stays stopped.'}{' '}
             You can check the list before deleting anything.
           </p>
           <div className="qa-actions">
@@ -193,8 +136,8 @@ export function AppRemoval({
             </h3>
             <dl>
               <div>
-                <dt>Container</dt>
-                <dd>{plan.container}</dd>
+                <dt>Containers</dt>
+                <dd>{plan.containers?.join(', ') || plan.container}</dd>
               </div>
               <div>
                 <dt>Stack</dt>
@@ -225,7 +168,7 @@ export function AppRemoval({
             <p>
               {plan.defaultFolder
                 ? 'The empty app directory will also be removed.'
-                : plan.stores[0].bind
+                : plan.stores[0]?.bind
                   ? 'The custom parent folder and its other contents will stay in place.'
                   : ''}{' '}
               Docker images, independent backups, recovery points and audit history are kept.

@@ -5,6 +5,8 @@ export type LocalNetwork = {
   gateway: string
   networkId: string
   wireless: boolean
+  kind?: string
+  reason?: string
 }
 
 type Settings = {

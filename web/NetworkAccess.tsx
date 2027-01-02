@@ -55,10 +55,12 @@ export function NetworkAccess({
   call,
   close,
   readOnly,
+  proxyAvailable,
 }: {
   call: Call
   close: () => void
   readOnly: boolean
+  proxyAvailable?: boolean
 }) {
   const [status, setStatus] = useState<HomeStatus>()
   const [draft, setDraft] = useState<NetworkDraft>()
@@ -158,7 +160,7 @@ export function NetworkAccess({
 
   const discovering = pending === 'home.scan'
   const refresh = () => {
-    if (draft?.enabled && status?.available && !status.enabled && !readOnly) void discover()
+    if (status?.available && (status.enabled || draft?.enabled) && !readOnly && !loadError) void discover()
     else setRetry((n) => n + 1)
   }
   const [label, tone] = stateLabels[!status?.available || loadError ? 'unavailable' : status.state]
@@ -181,6 +183,11 @@ export function NetworkAccess({
       }
       actions={
         <>
+          {proxyAvailable && (
+            <a className="action-link" href="#/app-proxy">
+              <Cable /> App proxy
+            </a>
+          )}
           <a className="action-link" href="#/docs/network-access">
             <BookOpen /> Setup guide
           </a>
@@ -280,6 +287,7 @@ function AccessSettings({
   const { selected, validHost, validPort, needsTrust, conflict, payload } = reviewSettings(status, values)
   const inactive = locked || conflict || !values.enabled
   const networks = status.interfaces.filter((item) => item.networkId)
+  const unavailable = status.interfaces.filter((item) => !item.networkId)
   const missing = !selected && !!values.interface
   function change(patch: Partial<NetworkDraft>) {
     const next = { ...values, ...patch }
@@ -342,9 +350,22 @@ function AccessSettings({
             </option>
             {networks.map((item) => (
               <option key={item.networkId} value={item.networkId}>
-                {item.name} · {item.address} · {item.wireless ? 'Wi-Fi' : 'Wired'}
+                {item.kind || (item.wireless ? 'Wi-Fi' : 'LAN')} · {item.name} · {item.address}
               </option>
             ))}
+            {unavailable.length > 0 && (
+              <optgroup label="Unavailable">
+                {unavailable.map((item) => (
+                  <option
+                    disabled
+                    key={item.name + '/' + item.address}
+                    value={'offline:' + item.name + '/' + item.address}
+                  >
+                    {item.kind || 'Adapter'} · {item.name} · {item.reason || 'Unavailable'}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
         {selected ? (
@@ -359,12 +380,13 @@ function AccessSettings({
             </div>
             <div>
               <small>Gateway</small>
-              <span>{selected.gateway || 'Unknown'}</span>
+              <span>{selected.gateway || 'Direct link'}</span>
             </div>
           </div>
         ) : values.enabled && !networks.length ? (
           <p className="notice">
-            No eligible network is connected. Join a trusted local network and refresh the status.
+            No adapter is ready. Check the connection and private IPv4 address, then choose Refresh status to
+            verify the router again.
           </p>
         ) : (
           missing &&
@@ -413,6 +435,12 @@ function AccessSettings({
             {!validPort && <small role="alert">Use 1024–65535 except 7878.</small>}
           </label>
         </div>
+        {values.enabled && selected && !selected.gateway && (
+          <p className="notice">
+            This adapter has no verifiable router. Only choose it on a trusted network. Reconnects, address
+            changes or a host restart can require approval again.
+          </p>
+        )}
         {values.enabled && selected?.wireless && (
           <p className="muted">
             Changing Wi-Fi can pause access. Review the network again before sharing from a new location.
@@ -596,6 +624,12 @@ function Certificate({
         </div>
       ) : (
         <p className="error">The public certificate is unavailable. Refresh the status to try again.</p>
+      )}
+      {date.getTime() <= Date.now() + 30 * 86400000 && (
+        <p role="alert" className="error">
+          The network certificate expires within 30 days or has expired. Check automatic renewal and the local
+          CA.
+        </p>
       )}
       <div className="network-renew">
         <p>

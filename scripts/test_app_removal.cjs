@@ -36,7 +36,11 @@ async function run() {
         return value
       }
       const check = (code) => docker('exec', packaged, 'python3', '-c', 'import os;os.chdir("/data");' + code)
-      for (const mode of standard ? ['folder'] : ['volume', 'custom']) {
+      for (const mode of standard
+        ? ['folder']
+        : process.env.ZENTAURI_TEST_APP_CUSTOM === '1'
+          ? ['custom']
+          : ['volume', 'custom']) {
         const app = quickApps.find((a) => a.name === (mode === 'volume' ? 'MongoDB' : 'Nginx'))
         const name = prefix + '-' + mode
         const kinds = ['container', 'network', 'volume']

@@ -151,6 +151,9 @@ pub async fn action(context: &str, op: &str, args: &Value, root: &Path) -> Resul
 /// Run one due snapshot per tick so a slow network share cannot monopolize
 /// the scheduler. Record failures and advance the run time even on errors.
 pub async fn tick(root: &Path) -> Result<()> {
+    if crate::control::maintenance(root) {
+        return Ok(());
+    }
     let Ok(_guard) = LOCK.try_lock() else {
         return Ok(());
     };

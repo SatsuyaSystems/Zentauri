@@ -194,6 +194,9 @@ test('network and volume creation stay in the page layout on advanced hosts', ()
     assert.equal(path, '#/' + kind + 's/new')
     assert.deepEqual(route(path), { op: 'local.' + kind })
     assert.equal(route(path, viewer), undefined)
-    assert.equal(resourceHash(target, false), undefined)
+    const basic = resourceHash(target, false)!
+    assert.equal(basic, '#/' + kind + 's/create')
+    assert.deepEqual(route(basic), target)
+    assert.equal(route(basic, viewer), undefined)
   }
 })

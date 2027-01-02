@@ -15,7 +15,19 @@ use tokio::{
 };
 use uuid::Uuid;
 
+// Do not arm a new listener while another operation requires offline storage.
+pub(crate) fn wake_guard() -> Result<tokio::sync::MutexGuard<'static, ()>> {
+    LOCK.try_lock().map_err(|_| BUSY.into())
+}
+
+mod alerts;
+mod console;
+mod hub;
+mod lab;
+pub(crate) use lab::lab;
+mod maintenance;
 mod purge;
+pub(crate) use maintenance::{before_deploy, tick_maintenance};
 pub(crate) use purge::remove_server;
 
 const SCHEDULES: &str = "game-schedules.json";
@@ -45,6 +57,16 @@ fn game(image: &str) -> Option<(&'static str, &'static str)> {
     Some(match repo {
         "itzg/minecraft-server" => ("java", "/data"),
         "itzg/minecraft-bedrock-server" => ("bedrock", "/data"),
+        "didstopia/rust-server" => ("rust", "/steamcmd/rust"),
+        "indifferentbroccoli/projectzomboid-server-docker" => {
+            ("zomboid", "/project-zomboid-config")
+        }
+        "joedwards32/cs2" => ("cs2", "/home/steam/cs2-dedicated"),
+        "indifferentbroccoli/vrising-server-docker" => ("vrising", "/data/server-files"),
+        "silentmecha/7dtd" => ("sevendays", "/home/steam/.local/share/7DaysToDie"),
+        "jamesits/dst-server" => ("dst", "/data"),
+        "hermsi/ark-server" => ("ark", "/app"),
+        "indifferentbroccoli/enshrouded-server-docker" => ("enshrouded", "/home/steam/enshrouded"),
         "factoriotools/factorio" => ("factorio", "/factorio"),
         "ghcr.io/community-valheim-tools/valheim-server" | "ghcr.io/lloesche/valheim-server" => {
             ("valheim", "/config")
@@ -85,6 +107,72 @@ pub(crate) fn valid_folder(path: &str) -> bool {
         ("srv", "zentauri") => parts.len() == 4 && parts[2] == "games",
         _ => true,
     }
+}
+
+/// Only initialize the freshly created, reviewed local bind. A helper checks
+/// its identity again inside Docker before changing ownership of the empty root.
+pub(crate) async fn prepare_folder(
+    root: &Path,
+    context: &str,
+    name: &str,
+    args: &Value,
+) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::{
+            fs,
+            os::unix::fs::{DirBuilderExt, MetadataExt},
+        };
+        if root != Path::new("/data")
+            || context != "default"
+            || args["createOnly"] != true
+            || !engine::valid_name(name)
+        {
+            return Ok(());
+        }
+        let path = format!("/srv/zentauri/games/{name}");
+        if args["gameFolder"] != path || !valid_folder(&path) {
+            return Ok(());
+        }
+        let yaml = args["yaml"].as_str().unwrap_or_default();
+        let candidate = [
+            "joedwards32/cs2",
+            "indifferentbroccoli/vrising-server-docker",
+            "silentmecha/7dtd",
+        ]
+        .iter()
+        .any(|repo| yaml.starts_with(&format!("services:\n  server:\n    image: {repo}:latest\n")));
+        if !candidate || !yaml.contains(&format!("        source: \"{path}\"\n")) {
+            return Ok(());
+        }
+        let dir = root.join("games");
+        let err = "Unable to prepare a new game directory. Check permissions and confirm the folder is unused.";
+        if let Err(e) = fs::DirBuilder::new().mode(0o700).create(&dir)
+            && e.kind() != std::io::ErrorKind::AlreadyExists
+        {
+            return Err(err.into());
+        }
+        if !dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            return Err(err.into());
+        }
+        let target = dir.join(name);
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&target)
+            .map_err(|_| err)?;
+        let meta = target.symlink_metadata().map_err(|_| err)?;
+        if !meta.is_dir() {
+            return Err(err.into());
+        }
+        volume::mounted_files(
+            context,
+            Mount::GameBind(&path),
+            "GameOwner",
+            &json!({"path":"root","dev":meta.dev(),"ino":meta.ino()}),
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 struct Server {
@@ -221,53 +309,75 @@ impl Server {
         if self.running {
             return Err(STOP.into());
         }
-        // Another running service may share this world's files. Ask Docker
-        // for full mount names, never rely on the truncated ps display.
-        let ids = engine::read(context, &["ps", "--no-trunc", "--quiet"])
-            .await
-            .map_err(|_| STOP)?;
-        let ids: Vec<_> = ids.lines().collect();
-        if ids.iter().any(|id| !engine::full_id(id) || *id == self.id) {
-            return Err(STOP.into());
+        if context == "default" && std::env::var("DOCKER_CONFIG").as_deref() == Ok("/data/docker") {
+            let rules = read_json::<Vec<Value>>(Path::new("/data"), "runtime6.json")?;
+            if rules.unwrap_or_default().iter().any(|rule| {
+                rule["id"] == self.id
+                    || rule["dependencies"]
+                        .as_array()
+                        .is_some_and(|ids| ids.iter().any(|id| id == &self.id))
+            }) {
+                return Err(
+                    "Remove wake rules for this server before changing offline data.".into(),
+                );
+            }
         }
-        let hostname = std::env::var("HOSTNAME").unwrap_or_default();
-        let mut helpers = 0;
-        for chunk in ids.chunks(100) {
-            let mut query = vec![
-                "container",
-                "inspect",
-                "--format",
-                concat!(
-                    r#"{"id":{{json .Id}},"mounts":{{json .Mounts}},"#,
-                    r#""marker":{{if .Config.Labels}}{{json (index .Config.Labels "io.zentauri.game-restore")}}{{else}}""{{end}}}"#,
-                ),
-            ];
-            query.extend_from_slice(chunk);
-            let rows = engine::rows(context, &query).await.map_err(|_| STOP)?;
-            if rows.len() != chunk.len() {
+        // A short-lived probe may disappear between ps and inspect. Retry
+        // the complete inventory, never accept a partially inspected batch.
+        'inventory: for attempt in 0..3 {
+            // Another running service may share this world's files. Ask Docker
+            // for full mount names, never rely on the truncated ps display.
+            let ids = engine::read(context, &["ps", "--no-trunc", "--quiet"])
+                .await
+                .map_err(|_| STOP)?;
+            let ids: Vec<_> = ids.lines().collect();
+            if ids.iter().any(|id| !engine::full_id(id) || *id == self.id) {
                 return Err(STOP.into());
             }
-            for row in rows {
-                if restore.is_some_and(|marker| row["marker"] == marker) {
-                    helpers += 1;
-                    continue;
-                }
-                let controller = hostname.len() >= 12
-                    && row["id"]
-                        .as_str()
-                        .is_some_and(|id| id.starts_with(&hostname));
-                if row["mounts"]
-                    .as_array()
-                    .is_some_and(|mounts| mounts.iter().any(|m| self.overlaps(m, controller)))
-                {
-                    return Err(STOP.into());
+            let hostname = std::env::var("HOSTNAME").unwrap_or_default();
+            let mut helpers = 0;
+            for chunk in ids.chunks(100) {
+                let mut query = vec![
+                    "container",
+                    "inspect",
+                    "--format",
+                    concat!(
+                        r#"{"id":{{json .Id}},"mounts":{{json .Mounts}},"#,
+                        r#""marker":{{if .Config.Labels}}{{json (index .Config.Labels "io.zentauri.game-restore")}}{{else}}""{{end}}}"#,
+                    ),
+                ];
+                query.extend_from_slice(chunk);
+                let rows = match engine::rows(context, &query).await {
+                    Ok(rows) if rows.len() == chunk.len() => rows,
+                    _ if attempt < 2 => {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        continue 'inventory;
+                    }
+                    _ => return Err(STOP.into()),
+                };
+                for row in rows {
+                    if restore.is_some_and(|marker| row["marker"] == marker) {
+                        helpers += 1;
+                        continue;
+                    }
+                    let controller = hostname.len() >= 12
+                        && row["id"]
+                            .as_str()
+                            .is_some_and(|id| id.starts_with(&hostname));
+                    if row["mounts"]
+                        .as_array()
+                        .is_some_and(|mounts| mounts.iter().any(|m| self.overlaps(m, controller)))
+                    {
+                        return Err(STOP.into());
+                    }
                 }
             }
+            if restore.is_some() && helpers != 1 {
+                return Err(RESTORE.into());
+            }
+            return Ok(());
         }
-        if restore.is_some() && helpers != 1 {
-            return Err(RESTORE.into());
-        }
-        Ok(())
+        Err(STOP.into())
     }
 
     fn overlaps(&self, mount: &Value, controller: bool) -> bool {
@@ -296,6 +406,9 @@ impl Server {
             "name": self.name, "key": self.key, "kind": kind, "source": self.source,
             "target": self.target, "running": self.running, "writable": self.writable,
             "archives": archives, "schedule": schedule,
+            "maintenance":maintenance::status(root, context, self)?,
+            "alerts":alerts::status(root,context,self)?,
+            "commands":hub::status(root, context, self)?,
         }))
     }
 }
@@ -309,9 +422,14 @@ async fn restore_world(
     args: &Value,
     snapshot: &archive::Snapshot,
     mut source: tokio::fs::File,
+    selection: Option<&Value>,
 ) -> Result<()> {
     let marker = Uuid::new_v4().simple().to_string();
-    let mut child = volume::game_restore_command(context, server.mount(), &marker, snapshot)?
+    let mut cmd = volume::game_restore_command(context, server.mount(), &marker, snapshot)?;
+    if let Some(region) = selection {
+        cmd.arg(format!("region:{region}"));
+    }
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -361,7 +479,40 @@ async fn restore_world(
     .map_err(|_| RESTORE)?
 }
 
+/// Immutable, supported game only. No raw Docker response crosses the player portal.
+pub(crate) async fn player_target(context: &str, id: &str) -> Result<Value> {
+    if !engine::full_id(id) {
+        return Err(CHANGED.into());
+    }
+    let s = Server::inspect(context, id).await?;
+    if s.id != id {
+        return Err(CHANGED.into());
+    }
+    let raw=engine::read(context,&["container","inspect","--format",
+        r#"{"state":{{json .State.Status}},"health":{{with index .State "Health"}}{{json .Status}}{{else}}null{{end}}}"#,id]).await.map_err(|_|CHANGED)?;
+    let status: Value = serde_json::from_str(&raw).map_err(|_| CHANGED)?;
+    Ok(
+        json!({"name":s.name,"key":s.key,"game":s.game,"state":status["state"],"health":status["health"]}),
+    )
+}
+
+pub(crate) async fn player_files(
+    context: &str,
+    id: &str,
+    key: &str,
+    request: &Value,
+) -> Result<Value> {
+    let s = Server::inspect(context, id).await?;
+    if s.id != id || s.game != "java" || s.key != key {
+        return Err(CHANGED.into());
+    }
+    volume::mounted_files(context,s.mount(),"Players",&json!({"path":"stats","world":request["world"],"region":request["region"],"report":request["action"]})).await
+}
+
 pub(super) async fn action(context: &str, op: &str, args: &Value, root: &Path) -> Result<Value> {
+    if op == "Catalog" {
+        return hub::catalog(args).await;
+    }
     let id = args["container"]
         .as_str()
         .filter(|s| engine::full_id(s))
@@ -373,12 +524,73 @@ pub(super) async fn action(context: &str, op: &str, args: &Value, root: &Path) -
         }
         return server.status(context, root);
     }
+    // Read-only polling must not keep the global storage lock held or
+    // interrupt file operations and backup jobs started by the operator.
+    if op == "Console" && matches!(args["kind"].as_str(), Some("logs" | "list")) {
+        let server = Server::inspect(context, id).await?;
+        server.check(args)?;
+        return console::action(context, &server, args).await;
+    }
     let _guard = LOCK.try_lock().map_err(|_| BUSY)?;
     let server = Server::inspect(context, id).await?;
     server.check(args)?;
+    if !matches!(
+        op,
+        "List"
+            | "Read"
+            | "Chunk"
+            | "Verify"
+            | "Download"
+            | "WorldList"
+            | "Players"
+            | "Alerts"
+            | "Schedule"
+            | "Forget"
+            | "Commands"
+            | "Maintenance"
+    ) {
+        crate::resilience::verify(context, &json!({"ids":[server.id]})).await?;
+        if op == "Clone" {
+            crate::resilience::verify(context, &json!({"ids":[args["destination"]["container"]]}))
+                .await?;
+        }
+    }
     let key = &server.key;
     let archive_id = || engine::name(args, "id");
     match op {
+        "Alerts" => alerts::set(root, context, &server, args)?,
+        "WorldList" if server.game == "java" => {
+            return volume::mounted_files(
+                context,
+                server.mount(),
+                "WorldList",
+                &json!({"path":"worlds"}),
+            )
+            .await;
+        }
+        "Console" => return console::action(context, &server, args).await,
+        "Clone" => return hub::clone_data(root, context, &server, args).await,
+        "Commands" => hub::commands(root, context, &server, args)?,
+        "Players" if server.game == "java" => {
+            return volume::mounted_files(
+                context,
+                server.mount(),
+                "Players",
+                &json!({"path":"stats","world":args["world"]}),
+            )
+            .await;
+        }
+        "Maintenance" => maintenance::configure(root, context, &server, args)?,
+        "Checkpoint" => return maintenance::checkpoint(root, context, &server, false).await,
+        "WorldExport" | "WorldImport" => {
+            if !matches!(server.game, "java" | "bedrock") {
+                return Err("Select a Minecraft server for world transfers.".into());
+            }
+            server.require_stopped(context, None).await?;
+            let mut request = args.clone();
+            request["edition"] = json!(server.game);
+            return volume::mounted_files(context, server.mount(), op, &request).await;
+        }
         "Backup" => {
             let snapshot = archive::capture(
                 &archive::game_folder(root)?,
@@ -425,7 +637,8 @@ pub(super) async fn action(context: &str, op: &str, args: &Value, root: &Path) -
             current.check(args)?;
             current.confirm(args)?;
             current.require_stopped(context, None).await?;
-            restore_world(context, &current, args, &snapshot, source).await?;
+            crate::resilience::verify(context, &json!({"ids":[current.id]})).await?;
+            restore_world(context, &current, args, &snapshot, source, None).await?;
             return Ok(json!({"previous":previous}));
         }
         _ => {
@@ -508,6 +721,9 @@ fn schedule(context: &str, server: &Server, root: &Path, args: &Value) -> Result
 
 /// Called under the shared storage lock, at most one due archive per tick.
 pub(super) async fn tick(root: &Path) -> Result<()> {
+    if crate::control::maintenance(root) {
+        return Ok(());
+    }
     let mut jobs = schedules(root)?;
     let start = now();
     let Some(job) = jobs
@@ -533,6 +749,17 @@ pub(super) async fn tick(root: &Path) -> Result<()> {
         Ok(())
     }
     .await;
+    alerts::event(
+        root,
+        &job.context,
+        &job.key,
+        &job.server,
+        if result.is_ok() {
+            "Scheduled game backup completed"
+        } else {
+            "Scheduled game backup failed"
+        },
+    );
     job.last = Some(start);
     job.error = result.as_ref().err().cloned();
     job.next = start + job.hours * 3600;

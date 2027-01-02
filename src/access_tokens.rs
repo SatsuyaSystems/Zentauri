@@ -44,7 +44,9 @@ impl Access {
         Some(user)
     }
     pub(super) fn session_profile(&self, username: &str) -> Option<Value> {
-        self.with_limits(username)
+        let mut user=self.with_limits(username)?;
+        self.apply_elevation(username,&mut user);
+        Some(user)
     }
     pub(crate) fn bearer(&self, secret: &str) -> Option<Value> {
         if !secret.starts_with("zt_") || secret.len() != 67 {

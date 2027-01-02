@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { ResourcePage, ResourceParent } from './ResourcePage'
 import { useStackNavigation } from './stackNavigation'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -131,7 +132,7 @@ function Targets({ targets, repair }: { targets: Target[]; repair?: (t: Target) 
             }
           >
             <i />
-            {statuses[target.status]}
+            {tr(statuses[target.status])}
           </span>
           <div className="gov-changes">
             {target.changes.map((change) => (
@@ -473,7 +474,7 @@ function Confirmation({
   return (
     <Modal
       wide={kind === 'repair'}
-      title={label}
+      title={tr(label)}
       onClose={() => {
         if (!busy) close()
       }}
@@ -538,7 +539,7 @@ function Confirmation({
             disabled={busy || confirm !== expected}
             className={kind === 'remove' ? 'danger' : 'primary'}
           >
-            {busy ? 'Working…' : label}
+            {busy ? 'Working…' : tr(label)}
           </button>
         </div>
       </form>
@@ -685,7 +686,7 @@ export function Governance(props: Props) {
             {(['compliant', 'drift', 'blocked', 'unchecked'] as const).map((s) => (
               <div key={s}>
                 <strong>{targets.filter((t) => t.status === s).length}</strong>
-                <span>{statuses[s]}</span>
+                <span>{tr(statuses[s])}</span>
               </div>
             ))}
           </div>

@@ -1,0 +1,14 @@
+# Optional local inference. No published model port.
+services:
+  zentauri:
+    environment:
+      ZENTAURI_OLLAMA_URL: http://ollama:11434
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - type: bind
+        source: ${ZENTAURI_OLLAMA_DIR:-/srv/zentauri/ollama}
+        target: /root/.ollama
+    restart: unless-stopped

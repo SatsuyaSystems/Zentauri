@@ -77,6 +77,16 @@ export function GameArt({ game }: { game: Game }) {
         return x === 3 || (x === 4 && y === 2) ? 'water' : 'grass'
       case 'bedrock':
         return x + y > 5 ? 'water' : 'snow'
+      case 'dst':
+        return x === 2 ? 'soil' : 'grass'
+      case 'rust':
+      case 'cs2':
+        return y === 2 ? 'copper' : 'sand'
+      case 'vrising':
+        return y < 2 ? 'lilac' : 'slate'
+      case 'zomboid':
+      case 'sevendays':
+        return y === 1 ? 'slate' : 'moss'
       case 'valheim':
         return x + y > 5 || x === 4 ? 'water' : 'moss'
       case 'terraria':
@@ -87,6 +97,10 @@ export function GameArt({ game }: { game: Game }) {
         return y === 4 || x === 4 ? 'water' : 'grass'
       case 'factorio':
         return (x + y * 5) % 3 ? 'sand' : 'copper'
+      case 'ark':
+        return x + y > 5 ? 'water' : 'sand'
+      case 'enshrouded':
+        return y < 3 ? 'moss' : 'lilac'
     }
   }
   function tree(x: number, y: number, s: number) {
@@ -119,6 +133,61 @@ export function GameArt({ game }: { game: Game }) {
             {tree(-32, -1, 0.54)}
             {block(-8, 7, 10, 5, 5, 'stone')}
             {block(0, 10, 9, 3, 3, snow ? 'stone' : 'copper')}
+          </>
+        )}
+        {game === 'dst' && (
+          <>
+            {fir(18, -7, 0.83)}
+            {mushroom(-12, -7, 0.96)}
+            {block(4, 4, 19, 10, 11, 'amber')}
+          </>
+        )}
+        {game === 'vrising' && (
+          <>
+            {[-18, 9].map((x) => (
+              <g key={x}>
+                {block(x, -12, 42, 15, 37, 'slate')}
+                {block(x, -12, 48, 18, 6, 'blossom')}
+              </g>
+            ))}
+            {block(-4, 1, 25, 20, 19, 'stone')}
+          </>
+        )}
+        {(game === 'cs2' || game === 'rust') && (
+          <>
+            {block(-9, -12, 32, 25, 27, game === 'rust' ? 'copper' : 'stone')}
+            {block(16, 0, 22, 18, 17, 'bark')}
+            {block(-5, 12, 14, 13, 9, game === 'rust' ? 'steel' : 'amber')}
+          </>
+        )}
+        {(game === 'sevendays' || game === 'zomboid') && (
+          <>
+            {fir(-22, -7, 0.8)}
+            {block(5, -9, 30, 26, 24, 'stone')}
+            {block(5, -9, 34, 29, 5, 'slate')}
+            {block(5, -9, 42, 7, 9, game === 'sevendays' ? 'amber' : 'blossom')}
+            {block(-8, 10, 12, 12, 8, 'bark')}
+          </>
+        )}
+        {game === 'ark' && (
+          <>
+            {tree(-23, -9, 0.85)}
+            {tree(19, -4, 0.64)}
+            {block(0, -4, 20, 16, 11, 'slate')}
+            {block(0, -4, 24, 12, 4, 'water')}
+            <path d="M0 -67 10 -44 0 -29 -10 -44Z" fill="#66dcdc" />
+            <path d="M0 -67 10 -44 0 -29Z" fill="#2a979e" />
+          </>
+        )}
+        {game === 'enshrouded' && (
+          <>
+            {fir(-29, -4, 0.8)}
+            {fir(20, -9, 1)}
+            {block(-1, -5, 37, 15, 28, 'stone')}
+            {block(-1, -5, 42, 18, 6, 'slate')}
+            <path d="M-19 -47 -1 -70 17 -47 -1 -38Z" fill="#7460b8" />
+            <path d="M-1 -70 17 -47 -1 -38Z" fill="#a88eef" />
+            <path d="M-5 -33 -5 -24 -10 -27 -10 -35Z" fill="#ffd46a" />
           </>
         )}
         {game === 'valheim' && (

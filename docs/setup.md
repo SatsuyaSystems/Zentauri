@@ -1,6 +1,8 @@
-# Set up Zentauri 1.7.0
+# Set up Zentauri 6.0.0
 
-This tutorial installs the prebuilt **stable** controller from GitHub Container Registry (GHCR). Allow a few minutes for the first image download. The installer targets a fresh Linux x86-64 machine running rootful Docker Engine. If Zentauri already runs here, use the [update and migration guide](releases.md).
+After setup, open [Applications](applications.md) to review detected projects. Check [storage identities and recovery coverage](resilience.md) before enabling automation. Use [Home](home-5.md) for a personal dashboard or restricted guest view. Existing installations retain their current data format. See [Controller data](state-lab.md).
+
+To run 6.0.0 from this checkout, follow [Build from source](../README.md#run-with-docker-compose). The installer tracks the latest published release, which can differ from a source checkout. This tutorial installs the prebuilt **stable** controller from GitHub Container Registry (GHCR). Allow a few minutes for the first image download. The installer targets a fresh Linux x86-64 machine running rootful Docker Engine. If Zentauri already runs here, use the [update and migration guide](releases.md).
 
 ## 1. Check the host
 
@@ -21,9 +23,11 @@ Look for `x86_64`, a Docker server version and the wait option. The installer ta
 curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
 ```
 
-To inspect the script before execution, replace `| bash` with `> install.sh`, read the file and run `bash install.sh`. You can also download the ZIP and its checksum from the same release. Verify them together with `sha256sum -c zentauri-1.7.0-linux-amd64.zip.sha256`. The ZIP contains the installer, Compose file and guide. The image is downloaded at installation time.
+To inspect the script before execution, replace `| bash` with `> install.sh`, read the file and run `bash install.sh`. You can also download the ZIP and its checksum from the same release. Verify them together with `sha256sum -c zentauri-6.0.0-linux-amd64.zip.sha256`. The ZIP contains the installer, Compose file and guide. The image is downloaded at installation time.
 
-## 3. Choose Normal or Custom
+## 3. Choose Normal, Custom or Restore
+
+**Restore** is for a fresh destination with an existing encrypted full backup. Use the matching installer from this checkout, load the trusted controller image locally, and follow [Move a whole controller offline](data6.md#move-a-whole-controller-offline). The installer restores controller configuration. Review and restore the individual Docker workloads after signing in. Use Normal or Custom for a new installation.
 
 **Normal** is the default. Press Enter to select it. Review the plan and press Enter again to install. The HTTP dashboard binds to `127.0.0.1:7878`. Only the local Docker context is monitored. No deployment restrictions are enabled. Home HTTPS remains off until you enable it in Settings.
 

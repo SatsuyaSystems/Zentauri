@@ -12,6 +12,7 @@ import secrets
 import shutil
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -125,7 +126,7 @@ def private_dir(path):
 
 
 def eligible_folder(path):
-    return re.fullmatch(r"/srv/zentauri/(games/[a-zA-Z0-9][\w.-]*|apps/[a-zA-Z0-9][\w.-]*/(data|config))", path)
+    return re.fullmatch(r"/srv/zentauri/(games/[a-zA-Z0-9][\w.-]*|apps/[a-zA-Z0-9][\w.-]*/(data|config|media|cache|queue|models|database))", path)
 
 
 def folder_path(name):
@@ -190,7 +191,7 @@ class Host:
                 self.block("volume", v["Name"])
             else:
                 self.add(item("volume", v["Name"], "Local volume · files and ownership"), v)
-        for pattern in ("games/*", "apps/*/data", "apps/*/config"):
+        for pattern in ("games/*", "apps/*/*"):
             for folder in ROOT.glob(pattern):
                 path = "/srv/zentauri/" + str(folder.relative_to(ROOT))
                 if eligible_folder(path) and folder.is_dir() and folder.resolve() == folder:
@@ -270,11 +271,11 @@ def controller_archive(output):
         for file in ROOT.iterdir():
             if file.suffix == ".json" and not (state / file.name).exists():
                 write(state / file.name, read(file))
-        db = ROOT / "timeline.sqlite3"
-        if db.exists():
-            require(not db.is_symlink())
-            with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as src, sqlite3.connect(state / db.name) as dst:
-                src.backup(dst)
+        for db in (ROOT / "timeline.sqlite3", ROOT / "capacity.sqlite3"):
+            if db.exists():
+                require(not db.is_symlink())
+                with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as src, closing(sqlite3.connect(state / db.name)) as dst:
+                    src.backup(dst)
         if (ROOT / "metrics").exists():
             backup.directory(ROOT / "metrics")
             for file in (ROOT / "metrics").iterdir():
@@ -530,6 +531,18 @@ def recreate(name, saved):
     return api("containers/create?name=" + quote(name, safe=""), config)["Id"]
 
 
+def check_locations(paths, ids):
+    if not os.path.lexists(ROOT / "drive-guards.json"):
+        return
+    from resilience import verify as verify_storage, Problem as GuardProblem
+    try:
+        verify_storage({"paths": paths, "ids": ids})
+    except GuardProblem as error:
+        raise Problem(str(error)) from error
+    except Exception as error:
+        raise Problem("Storage check failed. Verify registered locations.") from error
+
+
 def apply_restore(host, keys, doc, restart):
     base = STORE / doc["id"]
     def file(key):
@@ -571,6 +584,7 @@ def apply_restore(host, keys, doc, restart):
     for key, name in group("container"):
         if data(key)["running"]:
             emit(progress="Starting container · " + name)
+            check_locations([], [ids[data(key)["id"]]])
             docker("container", "start", ids[data(key)["id"]])
     return staged
 
@@ -584,6 +598,12 @@ def apply(host, args, doc, plan):
         verify(doc, keys)
     if action == "verify":
         return dict(id=doc["id"], message="Manifest and all file checksums verified.")
+    paths = [k.split(":", 1)[1] for k in keys if k.startswith("folder:")]
+    if doc:
+        for k in keys:
+            if k.startswith("container:"):
+                paths += [m["Source"] for m in doc["records"][k]["data"]["mounts"] if m["Type"] == "bind"]
+    check_locations(paths, [host.containers[name]["Id"] for name in plan["stop"]])
     restart = {}
     safety = None
     try:
@@ -614,8 +634,9 @@ def apply(host, args, doc, plan):
         for name, cid in restart.items():
             emit(progress="Resuming · " + name)
             try:
+                check_locations([], [cid])
                 docker("container", "start", cid)
-            except subprocess.CalledProcessError:
+            except (subprocess.CalledProcessError, Problem):
                 failed.append(name)
         require(not failed, "Check these containers. They could not be restarted · " + ", ".join(failed))
 

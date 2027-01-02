@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useState } from 'react'
 import { ArrowRight, CircleAlert, RefreshCw, Server } from 'lucide-react'
 import { type Directory, type Session, type FleetSummary, api, bytes, usage, stackNames } from './model'
@@ -26,8 +27,8 @@ export function overview(data: FleetSummary): Health {
   ).length
   const failed = data.deployments.filter((d) => d.status === 'failed').length
   const issues = [...(data.warnings || [])]
-  if (unhealthy) issues.push('Unhealthy or restarting containers: ' + unhealthy)
-  if (failed) issues.push('Failed deployments: ' + failed)
+  if (unhealthy) issues.push(tr('Unhealthy or restarting containers') + ': ' + unhealthy)
+  if (failed) issues.push(tr('Failed deployments') + ': ' + failed)
   const { cpu, ram } = usage(data)
   return {
     status: issues.length ? 'Needs attention' : 'Healthy',
@@ -232,7 +233,7 @@ export function Fleet({
               </div>
               <span className={'pill ' + (!reading ? '' : reading.status === 'Healthy' ? 'good' : 'bad')}>
                 <i />
-                {reading?.status || 'Checking'}
+                {reading ? tr(reading.status) : tr('Checking…')}
               </span>
               <button onClick={() => switchTo(env)}>
                 {env === current ? 'Dashboard' : 'Switch'} <ArrowRight />

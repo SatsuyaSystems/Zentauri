@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Plus,
@@ -189,7 +190,7 @@ export function Swarm({ call, demo, readOnly }: Props) {
             <thead>
               <tr>
                 {['Service', 'Mode', 'Replicas', 'Image', 'Published ports', 'Actions'].map((label) => (
-                  <th key={label}>{label}</th>
+                  <th key={label}>{tr(label)}</th>
                 ))}
               </tr>
             </thead>
@@ -285,7 +286,7 @@ export function Swarm({ call, demo, readOnly }: Props) {
               <tr>
                 {['Hostname', 'Role', 'Status', 'Availability', 'Manager status', 'Docker Engine'].map(
                   (label) => (
-                    <th key={label}>{label}</th>
+                    <th key={label}>{tr(label)}</th>
                   ),
                 )}
               </tr>
@@ -383,7 +384,7 @@ function Tasks({
     }
   }, [service, call, demo, version])
   return (
-    <Modal title={'Tasks · ' + service.name} wide onClose={close}>
+    <Modal title={tr('Tasks') + ' · ' + service.name} wide onClose={close}>
       {error ? (
         <div className="error" role="alert">
           {error}
@@ -398,7 +399,7 @@ function Tasks({
             <thead>
               <tr>
                 {['Task', 'Node', 'Desired', 'Current state', 'Image'].map((label) => (
-                  <th key={label}>{label}</th>
+                  <th key={label}>{tr(label)}</th>
                 ))}
               </tr>
             </thead>
@@ -491,7 +492,7 @@ function Confirm({
   }
   return (
     <Modal
-      title={commands[action]}
+      title={tr(commands[action])}
       onClose={() => {
         if (!busy) close()
       }}
@@ -603,7 +604,7 @@ function Confirm({
             </label>
           </div>
         )}
-        <div className="notice">{warning}</div>
+        <div className="notice">{tr(warning)}</div>
         <label>
           Type {name || 'the service name'} to confirm
           <input
@@ -628,7 +629,7 @@ function Confirm({
             className={action === 'create' ? 'primary' : 'danger'}
             disabled={busy || !name || confirm !== name}
           >
-            {busy ? 'Submitting…' : commands[action]}
+            {busy ? 'Submitting…' : tr(commands[action])}
           </button>
         </div>
       </form>
@@ -670,7 +671,7 @@ function Logs({
     }
   }, [service, call, demo, version, tail])
   return (
-    <Modal title={'Logs · ' + service.name} wide onClose={close}>
+    <Modal title={tr('Logs') + ' · ' + service.name} wide onClose={close}>
       <div className="col">
         <div className="row">
           <select aria-label="Log lines" value={tail} onChange={(e) => setTail(Number(e.target.value))}>

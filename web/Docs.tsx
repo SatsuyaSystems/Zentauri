@@ -31,7 +31,7 @@ import { version } from '../package.json'
 import './docs.css'
 
 const manual = import.meta.glob<string>(
-  '../docs/{local-v1,docker-v1,stack-v1,access-v1,backup-v1,registry-permissions,workloads,external,stacks,git,changes,images,updates,storage,local-tools,monitoring,groups,governance,policy,audit,directory,sso,https,providers,gateway-tests,backup,config-backup,swarm,kubernetes,omni,podman,operations}.md',
+  '../docs/{workspace-6,cleaner,visual-compose,runtime6,data6,infra6,assistant,home-5,applications,resilience,players,network-center,automation-studio,security-5,host-manager,marketplace,state-lab,workspace-4,game-center,store-pro,security-center,files,update-lab,desktop,workbench,app-catalog,archive-center,game-hub,insights,game-servers-2,app-store-2,sites,pwa,local-v1,docker-v1,stack-v1,access-v1,backup-v1,registry-permissions,workloads,external,stacks,git,changes,images,updates,storage,local-tools,monitoring,groups,governance,policy,audit,directory,sso,https,providers,gateway-tests,backup,config-backup,swarm,kubernetes,omni,podman,operations}.md',
   { eager: true, query: '?raw', import: 'default' },
 )
 const topics = compileGuides(

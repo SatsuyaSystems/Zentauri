@@ -152,7 +152,7 @@ pub(crate) async fn rows(context: &str, args: &[&str]) -> Result<Vec<Value>> {
 }
 
 // The CLI renders image sizes using powers of 1000 and memory using powers of 1024.
-fn bytes(raw: &str) -> u64 {
+pub(crate) fn bytes(raw: &str) -> u64 {
     let raw = raw.trim();
     let (value, units) = raw.split_at(
         raw.find(|c: char| !c.is_ascii_digit() && c != '.')
@@ -518,23 +518,22 @@ pub async fn snapshot(context: &str) -> Result<Value> {
         if batch
             .as_ref()
             .is_err_and(|e| e.to_lowercase().contains("no such"))
+            && let Ok(actual) = read(context, &["ps", "--all", "--quiet", "--no-trunc"]).await
         {
-            if let Ok(actual) = read(context, &["ps", "--all", "--quiet", "--no-trunc"]).await {
-                let live = actual.lines().collect::<std::collections::HashSet<_>>();
-                let mut filtered = args[..4].to_vec();
-                for id in &args[4..] {
-                    if live.contains(id) {
-                        filtered.push(*id)
-                    } else {
-                        disappeared.insert(id.to_string());
-                    }
-                }
-                batch = if filtered.len() > 4 {
-                    rows(context, &filtered).await
+            let live = actual.lines().collect::<std::collections::HashSet<_>>();
+            let mut filtered = args[..4].to_vec();
+            for id in &args[4..] {
+                if live.contains(id) {
+                    filtered.push(*id)
                 } else {
-                    Ok(vec![])
-                };
+                    disappeared.insert(id.to_string());
+                }
             }
+            batch = if filtered.len() > 4 {
+                rows(context, &filtered).await
+            } else {
+                Ok(vec![])
+            };
         }
         for item in optional(&mut warnings, "Resource links", batch) {
             links.insert(field(&item, "id").to_owned(), item);
@@ -1366,6 +1365,9 @@ async fn stack(context: &str, verb: &str, args: &Value) -> Result<()> {
     if resolved != ids {
         return Err(STALE_STACK.into());
     }
+    if matches!(verb, "start" | "restart" | "unpause") {
+        crate::resilience::verify(context, &json!({"ids":ids})).await?;
+    }
     let mut cmd = vec!["container", verb];
     cmd.extend(ids);
     run(Some(context), &cmd, None, MUTATION_TIMEOUT).await?;
@@ -1457,6 +1459,9 @@ pub async fn action(context: &str, op: &str, args: &Value) -> Result<Value> {
                 cmd.extend(["--pull=never".into(), id.trim().to_owned()]);
             }
             if let Some((volume, _)) = request.volume.split_once(':') {
+                if volume.starts_with('/') {
+                    crate::resilience::verify(context, &json!({"paths":[volume]})).await?;
+                }
                 check_volume(context, volume).await?;
             }
             let env = (!request.env.is_empty()).then_some(request.env.as_str());
@@ -1485,6 +1490,9 @@ pub async fn action(context: &str, op: &str, args: &Value) -> Result<Value> {
                     | ("rm", "dead" | "created" | "exited")
             ) {
                 return Err("The current container state does not allow this action. Refresh to see its status.".into());
+            }
+            if matches!(verb, "start" | "restart" | "unpause") {
+                crate::resilience::verify(context, &json!({"ids":ids})).await?;
             }
             run(
                 Some(context),
@@ -1533,7 +1541,7 @@ pub async fn action(context: &str, op: &str, args: &Value) -> Result<Value> {
                 } else {
                     if live["protected"] == true
                         || live["created"].as_i64().unwrap_or_default() <= 0
-                        || live["created"].to_string() != identity
+                        || identity.parse::<i64>().ok() != live["created"].as_i64()
                     {
                         return Err("Volume identity changed or could not be verified.".into());
                     }

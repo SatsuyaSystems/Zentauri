@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { RegistryPermissions } from './RegistryPermissions'
 import { RegistryActions, RegistryIcon } from './RegistryActions'
 import { imagesFromRegistry, registryCatalog } from './registryCatalog'
@@ -33,12 +34,12 @@ import { ResourcePage } from './ResourcePage'
 import type { Call, Open } from './Resources'
 
 import { reference } from './imageReferences'
-function Data({ items }: { items: Record<string, ReactNode> }) {
+function Data({ items, rawKeys = false }: { items: Record<string, ReactNode>; rawKeys?: boolean }) {
   return (
     <dl>
       {Object.entries(items).map(([field, value]) => (
         <div key={field}>
-          <dt>{field}</dt>
+          <dt>{rawKeys ? field : tr(field)}</dt>
           <dd>{value === null || value === undefined || value === '' ? '—' : value}</dd>
         </div>
       ))}
@@ -110,7 +111,7 @@ function date(value?: string) {
   return value && !value.startsWith('0001') ? new Date(value).toLocaleString('en-GB') : '—'
 }
 function yes(b?: boolean) {
-  return b === undefined ? 'Unknown' : b ? 'Yes' : 'No'
+  return tr(b === undefined ? 'Unknown' : b ? 'Yes' : 'No')
 }
 type FactsProps = { c: Container; data: Snapshot; advanced: boolean; call: Call; open: Open }
 export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
@@ -177,7 +178,7 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
               'Exit code': c.state === 'exited' ? s.ExitCode : '—',
               'Restart count': info.RestartCount,
               'Out of memory': yes(s.OOMKilled),
-              'Health check': health?.Status || 'Not configured',
+              'Health check': health?.Status || tr('Not configured'),
               'Failing streak': health?.FailingStreak,
               'Last failed check':
                 health?.Log?.filter((ch) => ch.ExitCode !== 0)
@@ -198,10 +199,10 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
               'Restart policy': h?.RestartPolicy?.Name,
               Logging: h?.LogConfig?.Type,
               'CPU limit': cores
-                ? Number(cores.toPrecision(6)) + (cores === 1 ? ' core' : ' cores')
-                : 'No quota',
-              'Memory limit': h?.Memory ? bytes(h.Memory) : 'No limit',
-              'PID limit': h?.PidsLimit && h.PidsLimit > 0 ? h.PidsLimit : 'No limit',
+                ? Number(cores.toPrecision(6)) + ' ' + tr(cores === 1 ? 'core' : 'cores')
+                : tr('No quota'),
+              'Memory limit': h?.Memory ? bytes(h.Memory) : tr('No limit'),
+              'PID limit': h?.PidsLimit && h.PidsLimit > 0 ? h.PidsLimit : tr('No limit'),
               'Read-only root': yes(h?.ReadonlyRootfs),
               Privileged: yes(h?.Privileged),
               'TTY / stdin': yes(config?.Tty) + ' / ' + yes(config?.OpenStdin),
@@ -243,6 +244,7 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
             </h2>
             {ports.length ? (
               <Data
+                rawKeys
                 items={Object.fromEntries(
                   ports.map(([key, list]) => [
                     key,
@@ -250,12 +252,12 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
                       ?.map(
                         (p) => (p.HostIp.includes(':') ? '[' + p.HostIp + ']' : p.HostIp) + ':' + p.HostPort,
                       )
-                      .join(', ') || 'Exposed only',
+                      .join(', ') || tr('Exposed only'),
                   ]),
                 )}
               />
             ) : (
-              <p>{c.ports || 'No published ports'}</p>
+              <p>{c.ports || tr('No published ports')}</p>
             )}
             <Data
               items={{
@@ -263,7 +265,7 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
                 'Network mode': h?.NetworkMode,
                 Devices:
                   h?.Devices?.map((d) => d.PathInContainer + ' (' + d.CgroupPermissions + ')').join(', ') ||
-                  'None',
+                  tr('None'),
                 'Device requests':
                   h?.DeviceRequests?.map(
                     (d) =>
@@ -274,9 +276,9 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
                       (d.DeviceIDs?.length
                         ? 'IDs ' + d.DeviceIDs.join(', ')
                         : d.Count === -1
-                          ? 'All'
+                          ? tr('All')
                           : d.Count),
-                  ).join(', ') || 'None',
+                  ).join(', ') || tr('None'),
               }}
             />
           </section>
@@ -297,7 +299,7 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
                 <Data
                   items={{
                     Target: <code>{m.Destination}</code>,
-                    Access: m.RW ? 'Read / write' : 'Read only',
+                    Access: tr(m.RW ? 'Read / write' : 'Read only'),
                   }}
                 />
               </div>
@@ -316,7 +318,7 @@ export function ContainerFacts({ c, data, call, open, advanced }: FactsProps) {
               items={{
                 'Image ID': <code>{info.Image}</code>,
                 'Image reference': c.imageRef || c.image,
-                User: config?.User || 'Image default',
+                User: config?.User || tr('Image default'),
                 'Working directory': config?.WorkingDir || '/',
               }}
             />
@@ -485,7 +487,7 @@ export function Statistics({ c, call, demo }: { c: Container; call: Call; demo: 
               format={(v) => v.toFixed(2) + '%'}
             />
             <Metric
-              title={'Memory' + (last.limit ? ' / ' + bytes(last.limit) : '')}
+              title={tr('Memory') + (last.limit ? ' / ' + bytes(last.limit) : '')}
               icon={<MemoryStick />}
               values={history.map((s) => s.memory)}
               format={bytes}
@@ -506,7 +508,7 @@ export function Statistics({ c, call, demo }: { c: Container; call: Call; demo: 
                   <thead>
                     <tr>
                       {['PID', 'PPID', 'User', 'CPU %', 'RAM %', 'Elapsed', 'Command'].map((k) => (
-                        <th key={k}>{k}</th>
+                        <th key={k}>{tr(k)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1032,7 +1034,7 @@ export function InventoryDetails({
             'IP ranges':
               network.ipam?.map((ip, i) => (
                 <div key={i}>
-                  {ip.Subnet} · {ip.Gateway || 'No gateway'} {ip.IPRange}
+                  {ip.Subnet} · {ip.Gateway || tr('No gateway')} {ip.IPRange}
                 </div>
               )) || network.subnet,
           }
@@ -1040,14 +1042,14 @@ export function InventoryDetails({
             Server: name,
             Authentication: registry?.configured
               ? demo
-                ? 'Demo entry'
-                : 'Docker CLI configuration'
-              : 'No Docker CLI entry',
+                ? tr('Demo entry')
+                : tr('Docker CLI configuration')
+              : tr('No Docker CLI entry'),
             Access: !registry?.allowed
-              ? 'Blocked by server policy'
+              ? tr('Blocked by server policy')
               : registry.provider
-                ? 'Public images available without a login'
-                : 'Shared server configuration',
+                ? tr('Public images available without a login')
+                : tr('Shared server configuration'),
             ...(registry?.provider && {
               'Example path': (
                 <code>
@@ -1246,7 +1248,7 @@ export function HostPage({ data, call, demo }: { data: Snapshot; call: Call; dem
               Architecture: h.arch,
               Kernel: h.kernel,
               Processors: h.cpus,
-              Memory: h.memory ? bytes(h.memory) : 'Unavailable',
+              Memory: h.memory ? bytes(h.memory) : tr('Unavailable'),
             }}
           />
         </section>
@@ -1296,7 +1298,7 @@ export function HostPage({ data, call, demo }: { data: Snapshot; call: Call; dem
                 <tr>
                   {diskColumns.map(([key, label]) => (
                     <th key={key} scope="col">
-                      {label}
+                      {tr(label)}
                     </th>
                   ))}
                 </tr>
@@ -1305,7 +1307,7 @@ export function HostPage({ data, call, demo }: { data: Snapshot; call: Call; dem
                 {rows.map((r) => (
                   <tr key={r.Type}>
                     {diskColumns.map(([key, label]) => (
-                      <td key={key} data-label={label}>
+                      <td key={key} data-label={tr(label)}>
                         {r[key]}
                       </td>
                     ))}

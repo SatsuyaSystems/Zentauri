@@ -24,6 +24,10 @@ const routes: Record<string, string> = {
   'deploy.templates': 'stacks/templates',
   'deploy.sources': 'stacks/sources',
   'container.create': 'containers/new',
+  'image.pull': 'images/pull',
+  'registry.login': 'registries/connect',
+  'network.create': 'networks/create',
+  'volume.create': 'volumes/create',
   'workload.edit': 'containers/edit',
   'workload.history': 'containers/recovery',
   'workload.update': 'containers/update',
@@ -143,6 +147,9 @@ export function resourceRoute(hash: string, data: Snapshot, roles: Permissions):
     return { op, name: value || undefined }
   }
   if (value) return
+  if (op === 'registry.login') return global && admin ? { op } : undefined
+  if (op === 'image.pull') return admin ? { op, image: query.get('image') || undefined } : undefined
+  if (op === 'network.create' || op === 'volume.create') return admin && !gitOnly ? { op } : undefined
   if (op === 'container.create') {
     if (admin && !gitOnly) {
       const image = query.get('image') || undefined,

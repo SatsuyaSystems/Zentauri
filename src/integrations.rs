@@ -77,6 +77,36 @@ fn validate(kind: &str, a: &Value) -> Result<Value, String> {
             }
             vec!["token", "chat"]
         }
+        "gotify" | "ntfy" => {
+            let uri = field(a, "endpoint")
+                .parse::<axum::http::Uri>()
+                .map_err(|_| invalid)?;
+            if uri.scheme_str() != Some("https")
+                || uri.host().is_none()
+                || uri.authority().is_none_or(|v| v.as_str().contains('@'))
+                || uri.query().is_some()
+                || uri.path().contains("//")
+            {
+                return Err(invalid.into());
+            }
+            if kind == "ntfy" {
+                let topic = field(a, "topic");
+                if topic.len() > 64
+                    || !topic
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+                {
+                    return Err(invalid.into());
+                }
+                let mut keys = vec!["endpoint", "topic"];
+                if !field(a, "token").is_empty() {
+                    keys.push("token")
+                }
+                keys
+            } else {
+                vec!["endpoint", "token"]
+            }
+        }
         "email" => {
             if !crate::engine::valid_registry(field(a, "host"))
                 || !matches!(field(a, "port"), "465" | "587" | "25" | "2525")
@@ -108,6 +138,28 @@ async fn deliver(channels: Value, message: &str) -> Result<(), String> {
         return Err(format!("Delivery failed for {}.", result["failed"]));
     }
     Ok(())
+}
+pub(crate) async fn discord_only(root: &Path, message: &str) -> Result<(), String> {
+    let channels = config(root)?;
+    let channel = channels
+        .get("discord")
+        .ok_or("Configure Discord notifications first.")?;
+    deliver(json!({"discord":channel}), message).await
+}
+pub(crate) async fn notify_discord(root: &Path, message: &str) {
+    if let Ok(channels) = config(root)
+        && let Some(channel) = channels.get("discord")
+        && deliver(json!({"discord":channel}), message).await.is_err()
+    {
+        eprintln!("Game notification delivery failed.")
+    }
+}
+pub async fn send_alert(root: &Path, message: &str) -> Result<(), String> {
+    let channels = config(root)?;
+    if !channels.as_object().is_some_and(|o| !o.is_empty()) {
+        return Err("Configure a notification channel first.".into());
+    }
+    deliver(channels, message).await
 }
 pub async fn notify(root: &Path, message: &str) {
     if let Ok(channels) = config(root)

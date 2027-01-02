@@ -1,6 +1,9 @@
 //! Provision only reviewed, first-use App Store bind mounts on the local host.
 use super::*;
 
+const FOLDERS: &[&str] = &[
+    "data", "config", "cache", "media", "database", "queue", "models",
+];
 const OCCUPIED: &str =
     "This app directory already exists. Choose a different stack name to preserve its data.";
 
@@ -27,7 +30,7 @@ pub(super) fn plan(root: &Path, name: &str, model: &Value) -> Result<Value> {
             else {
                 continue;
             };
-            if !matches!(folder, "data" | "config") {
+            if !FOLDERS.contains(&folder) {
                 continue;
             }
             directories.push(json!({
@@ -64,7 +67,7 @@ pub(super) fn create(root: &Path, name: &str, plan: &Value) -> Result<()> {
     private_dir(&apps, true)?;
     let base = apps.join(name);
     private_dir(&base, false).map_err(|_| OCCUPIED)?;
-    for folder in ["data", "config"] {
+    for &folder in FOLDERS {
         let Some(entry) = entries.iter().find(|item| item["folder"] == folder) else {
             continue;
         };
@@ -125,5 +128,25 @@ mod tests {
             std::os::unix::fs::symlink(root, other.path().join("apps")).unwrap();
             assert!(plan(other.path(), "site", &model).is_err());
         }
+    }
+    #[test]
+    fn only_known_dependency_directories_are_created() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mounts = [
+            "data", "queue", "media", "database", "cache", "models", "other",
+        ]
+        .map(|leaf| {
+            json!({
+                "type":"bind","source":format!("/srv/zentauri/apps/photos/{leaf}")
+            })
+        });
+        let model = json!({"services":{"example":{"volumes":mounts}}});
+        let approved = plan(root, "photos", &model).unwrap();
+        create(root, "photos", &approved).unwrap();
+        for leaf in ["data", "queue", "media", "database", "cache", "models"] {
+            assert!(root.join("apps/photos").join(leaf).is_dir())
+        }
+        assert!(!root.join("apps/photos/other").exists());
     }
 }

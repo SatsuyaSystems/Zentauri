@@ -1,4 +1,4 @@
-//! Only forget editor projects whose sole service is the reviewed app or game.
+//! Only forget editor projects whose complete set of services matches the reviewed app or game.
 //! Never run compose down or recursively remove an arbitrary checkout.
 use super::*;
 
@@ -29,6 +29,51 @@ impl Deploy {
         context: &str,
         name: &str,
         id: &str,
+        work: &str,
+        app: bool,
+    ) -> Result<Value> {
+        self.reviewed_stack(context, name, &[id.to_owned()], work, app)
+            .await
+    }
+
+    pub(crate) fn app_history(
+        &self,
+        context: &str,
+        name: &str,
+        service: &str,
+        image: &str,
+    ) -> Vec<Value> {
+        let Some(p) = self
+            .projects
+            .iter()
+            .find(|p| p.context == context && p.name == name)
+        else {
+            return vec![];
+        };
+        let Ok((repo, _)) = crate::engine::tag_parts(image) else {
+            return vec![];
+        };
+        p.history
+            .iter()
+            .filter_map(|r| {
+                if r.settings.source != "editor" || !r.settings.files.is_empty() {
+                    return None;
+                }
+                let path = r.input_path(&self.root, "compose.yaml").ok()?;
+                let body = crate::vault::read_private(&path).ok()?;
+                let model: Value = serde_json::from_slice(&body).ok()?;
+                let (repository, tag) =
+                    crate::engine::tag_parts(model["services"][service]["image"].as_str()?).ok()?;
+                (repository == repo).then(|| json!({"revision":r.revision,"time":r.time,"tag":tag}))
+            })
+            .collect()
+    }
+
+    pub(crate) async fn reviewed_stack(
+        &self,
+        context: &str,
+        name: &str,
+        ids: &[String],
         work: &str,
         app: bool,
     ) -> Result<Value> {
@@ -79,13 +124,16 @@ impl Deploy {
             files.insert(&r.folder);
         }
         let live = review::members(p, true).await?;
-        if live.len() != 1 || live[0].id != id || live[0].job() {
+        if ids.is_empty()
+            || live.len() != ids.len()
+            || live.iter().any(|m| !ids.contains(&m.id) || m.job())
+        {
             return Err(UNSAFE.into());
         }
         let plan = self.review(p, p.latest(), "remove", &live).await?;
         if plan["services"]
             .as_array()
-            .is_none_or(|rows| rows.len() != 1)
+            .is_none_or(|rows| rows.len() != ids.len())
             || plan["orphans"] != 0
         {
             return Err(UNSAFE.into());

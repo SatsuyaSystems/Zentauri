@@ -72,6 +72,30 @@ class BackupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             config_backup.create(self.state, self.root / "incomplete.tar.gz")
 
+    def test_new_controller_state_round_trip_excludes_editor_and_vault_key(self):
+        records = {
+            "passkeys.json": [{"key": "public-registration-fixture"}],
+            "secrets.json": {"sample": "opaque-fixture"},
+            "state-format.json": {"format": 1},
+            "workflows.json": [],
+            "game-alerts.json": [],
+        }
+        for name, value in records.items():
+            (self.state / name).write_text(json.dumps(value))
+        (self.state / "installation.key").write_bytes(os.urandom(32))
+        history = self.state / "file-history"
+        history.mkdir(mode=0o700)
+        (history / "sample").write_text("private revision")
+        for mode, create in [("offline", backup.create), ("online", config_backup.create)]:
+            with self.subTest(mode=mode):
+                output, target = self.root / (mode + ".tar.gz"), self.root / mode
+                create(self.state, output)
+                backup.restore(output, target)
+                self.assertFalse((target / "file-history").exists())
+                self.assertFalse((target / "installation.key").exists())
+                for name, value in records.items():
+                    self.assertEqual(json.loads((target / name).read_bytes()), value)
+
     def test_roundtrip(self):
         (self.state / "installation.key").write_bytes(os.urandom(32))
         path = self.state / "deployments" / ("é" * 60) / ".git"
@@ -115,11 +139,15 @@ class BackupTest(unittest.TestCase):
         original = world.read_bytes()
         (game / "loop").symlink_to(self.state)
         os.mkfifo(game / "pipe")
+        moved = self.state / "migrations"
+        moved.mkdir()
+        (moved / "data").symlink_to(self.state)
         archives = self.state / "game-archives"
         archives.mkdir()
         (archives / "index.json").write_text("private archive metadata")
         (archives / "backup.tar.gz").write_bytes(os.urandom(128))
         (self.state / "game-schedules.json").write_text("[]")
+        (self.state / "game-maintenance.json").write_text("[]")
         nested = self.state / "deployments" / "games"
         nested.mkdir(parents=True)
         (nested / "notes").write_text("ordinary repository content")
@@ -138,7 +166,9 @@ class BackupTest(unittest.TestCase):
                 self.assertFalse((restored / "apps").exists())
                 self.assertFalse((restored / "games").exists())
                 self.assertFalse((restored / "game-archives").exists())
+                self.assertFalse((restored / "migrations").exists())
                 self.assertEqual((restored / "game-schedules.json").read_text(), "[]")
+                self.assertEqual((restored / "game-maintenance.json").read_text(), "[]")
                 self.assertEqual((restored / "access.json").read_bytes(), self.access)
                 self.assertEqual((restored / "deployments/games/notes").exists(), mode == "offline")
                 with self.assertRaisesRegex(ValueError, "game server data"):

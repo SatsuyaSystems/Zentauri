@@ -13,6 +13,7 @@ use axum::{
 use nix::{
     fcntl::{FcntlArg, FdFlag, OFlag, fcntl},
     pty::{Winsize, openpty},
+    sys::termios::{SetArg, cfmakeraw, tcgetattr, tcsetattr},
     unistd,
 };
 use serde::{Deserialize, Serialize};
@@ -311,6 +312,10 @@ fn pty(p: &Params, request: Exec) -> io::Result<(AsyncFd<OwnedFd>, tokio::proces
     for fd in [&pair.master, &pair.slave] {
         fcntl(fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC))?;
     }
+    // Do not echo, translate or buffer keystrokes while docker exec initializes its TTY.
+    let mut raw = tcgetattr(&pair.slave)?;
+    cfmakeraw(&mut raw);
+    tcsetattr(&pair.slave, SetArg::TCSANOW, &raw)?;
     fcntl(&pair.master, FcntlArg::F_SETFL(OFlag::O_NONBLOCK))?;
     // SAFETY: sole owner of this nonblocking descriptor; closed only by AsyncFd.
     let master = unsafe { AsyncFd::register(pair.master) }.map_err(io::Error::from)?;
@@ -366,6 +371,8 @@ async fn exec(socket: &mut WebSocket, session: &Session) -> io::Result<()> {
     let (master, mut child) = pty(p, request)?;
     let mut buffer = [0; BUFFER];
     let mut auth = interval(IDENTITY_CHECK);
+    // The session was just authorized. Avoid stalling the first input on a second lookup.
+    auth.reset();
     let idle = tokio::time::sleep(IDLE);
     tokio::pin!(idle);
     loop {

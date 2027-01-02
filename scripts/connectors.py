@@ -260,6 +260,12 @@ def send(channel, cfg, text):
                          data={"chat_id":cfg["chat"],"text":text})
         if not response.get("ok"):
             raise ValueError("Delivery rejected")
+    elif channel=="gotify":
+        request(cfg["endpoint"].rstrip("/")+"/message", {"X-Gotify-Key":cfg["token"]},
+                {"title":"Zentauri","message":text,"priority":5})
+    elif channel=="ntfy":
+        headers={"Authorization":"Bearer "+cfg["token"]} if cfg.get("token") else {}
+        request(cfg["endpoint"].rstrip("/")+"/",headers,{"topic":cfg["topic"],"title":"Zentauri","message":text})
     elif channel=="email":
         mail=EmailMessage()
         mail["Subject"]="Zentauri · Docker notification"

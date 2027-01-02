@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { tr } from './locale'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+const VisualCompose = lazy(() => import('./VisualCompose'))
 import {
   Check,
   Clock3,
@@ -34,9 +36,10 @@ import './stack-pages.css'
 import { StackInputs, UploadText, TemplateLibrary } from './StackInputs'
 
 type Props = {
-  open?:Open
-  global?:boolean
-  members?:Container[]
+  open?: Open
+  global?: boolean
+  members?: Container[]
+  containers?: Container[]
   appDraft?: import('./quickInstall').EditorDraft
   limits?: boolean
   initialPage?: 'Templates' | 'Sources'
@@ -52,21 +55,31 @@ type Props = {
   gitOnly?: boolean
   changeControl?: boolean
 }
-type Options={imageUpdates:boolean;registryAccount:string;credential:string;stablePaths:boolean;force:boolean;pull:string}
-type Saved = Details & Partial<Options> & {
-  webhookPull?:string
-  tag?: boolean
-  webhookEnabled?: boolean
-  files?: string[]
-  env?: string
-  overrides?: string[]
-  currentRevision?: string
-  displayName?: string
+type Options = {
+  safeUpdate?: boolean
+  imageUpdates: boolean
+  registryAccount: string
+  credential: string
+  stablePaths: boolean
+  force: boolean
+  pull: string
 }
+type Saved = Details &
+  Partial<Options> & {
+    webhookPull?: string
+    tag?: boolean
+    webhookEnabled?: boolean
+    files?: string[]
+    env?: string
+    overrides?: string[]
+    currentRevision?: string
+    displayName?: string
+  }
 type Form = Pick<
   Details,
   'name' | 'source' | 'yaml' | 'repository' | 'branch' | 'file' | 'interval' | 'window'
-> & Options & { tag: boolean; files: string[]; overrides: string[]; env: string }
+> &
+  Options & { tag: boolean; files: string[]; overrides: string[]; env: string }
 type Prompt = { title: string; text: string; action: string; run: () => void; danger?: boolean }
 
 const templates = {
@@ -78,12 +91,13 @@ const templates = {
 function fields(item?: Saved, gitOnly = false): Form {
   return {
     name: item?.name ?? '',
-    imageUpdates:!!item?.imageUpdates,
-    credential:item?.credential||'',
-    registryAccount:item?.registryAccount||'',
-    stablePaths:!gitOnly&&!!item?.stablePaths,
-    force:!!item?.force,
-    pull:item?.pull||'',
+    imageUpdates: !!item?.imageUpdates,
+    safeUpdate: !!item?.safeUpdate,
+    credential: item?.credential || '',
+    registryAccount: item?.registryAccount || '',
+    stablePaths: !gitOnly && !!item?.stablePaths,
+    force: !!item?.force,
+    pull: item?.pull || '',
     source: gitOnly ? 'git' : (item?.source ?? 'editor'),
     yaml: gitOnly ? '' : (item?.yaml ?? ''),
     repository: item?.repository ?? '',
@@ -93,7 +107,7 @@ function fields(item?: Saved, gitOnly = false): Form {
     interval: item?.interval ?? 0,
     window: item?.window ?? '',
     files: item?.source === 'git' ? (item.files ?? []) : [],
-    overrides:gitOnly?[]:(item?.overrides??[]),
+    overrides: gitOnly ? [] : (item?.overrides ?? []),
     env: gitOnly ? '' : (item?.env ?? ''),
   }
 }
@@ -152,6 +166,7 @@ function WebhookURL({ url }: { url: string }) {
 
 export function DeployModal({
   name: original,
+  containers = [],
   appDraft,
   limits,
   initialPage,
@@ -166,6 +181,7 @@ export function DeployModal({
   gitOnly = false,
   changeControl,
 }: Props) {
+  const [visual, toggleVisual] = useState(false)
   const [record, setProject] = useState<Saved>()
   const [copy, setCopy] = useState(false)
   const [display, setDisplay] = useState('')
@@ -178,8 +194,8 @@ export function DeployModal({
   const [page, setPage] = useState<string>(initialPage || 'Configuration')
   const [review, setReview] = useState<Reviewed>()
   const [finished, setFinished] = useState<{ name: string; text: string }>()
-  const [hookPull,setHookPull]=useState('')
-  const [failed,fail]=useState('')
+  const [hookPull, setHookPull] = useState('')
+  const [failed, fail] = useState('')
   const [webhook, setWebhook] = useState('')
   const [prompt, setPrompt] = useState<Prompt>()
   const [busy, setBusy] = useState(false)
@@ -198,7 +214,7 @@ export function DeployModal({
         if (!active) return
         if (!item) throw new Error('Managed stack not found.')
         setProject(item)
-        setHookPull(item.webhookPull||'')
+        setHookPull(item.webhookPull || '')
         setDisplay(item.displayName ?? '')
         setDraft(fields(item, gitOnly))
       })
@@ -217,15 +233,24 @@ export function DeployModal({
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false }
+    return () => {
+      mounted.current = false
+    }
   }, [])
   const deploying = !!review && busy
   const navigation = useStackNavigation(!finished && !deploying && (unsaved || !!review), busy)
   const clearsWebhook =
     project?.webhookEnabled &&
-    (project.source==='editor'||draft.source !== 'git' ||draft.pull!==saved.pull||draft.stablePaths!==saved.stablePaths||
-      draft.credential!==saved.credential||draft.registryAccount!==saved.registryAccount||
-      saved.env||draft.env||saved.overrides.length>0||draft.overrides.length>0||
+    (project.source === 'editor' ||
+      draft.source !== 'git' ||
+      draft.pull !== saved.pull ||
+      draft.stablePaths !== saved.stablePaths ||
+      draft.credential !== saved.credential ||
+      draft.registryAccount !== saved.registryAccount ||
+      saved.env ||
+      draft.env ||
+      saved.overrides.length > 0 ||
+      draft.overrides.length > 0 ||
       draft.repository.trim() !== project.repository ||
       draft.branch.trim() !== project.branch ||
       draft.tag !== !!project.tag ||
@@ -262,12 +287,16 @@ export function DeployModal({
         setReview({ action, args: input, text, plan })
         setPrompt(undefined)
       } else if (action === 'token') {
-        const { token } = await call<{ token: string }>('deploy.token', { name,expectedRevision:project?.currentRevision||project?.revision,webhookPull:hookPull })
+        const { token } = await call<{ token: string }>('deploy.token', {
+          name,
+          expectedRevision: project?.currentRevision || project?.revision,
+          webhookPull: hookPull,
+        })
         setWebhook(
           (demo ? 'https://demo.invalid' : location.origin) + '/api/webhook/' + encodeURIComponent(token),
         )
         setPrompt(undefined)
-        if (project) setProject({ ...project, webhookEnabled: true,webhookPull:hookPull })
+        if (project) setProject({ ...project, webhookEnabled: true, webhookPull: hookPull })
       } else if (action === 'disableToken' && project) {
         await call('deploy.disableToken', { name })
         setWebhook('')
@@ -286,16 +315,18 @@ export function DeployModal({
     } catch (err) {
       if (!mounted.current) return
       setError(message(err))
-      if(args.review && ['save','sync','rollback'].includes(action) && !demo){
-        try{
-          const state=await call<{pending:boolean}>('deploy.readiness',{name:args.name})
-          if(state.pending){
+      if (args.review && ['save', 'sync', 'rollback'].includes(action) && !demo) {
+        try {
+          const state = await call<{ pending: boolean }>('deploy.readiness', { name: args.name })
+          if (state.pending) {
             setReview(undefined)
             setPrompt(undefined)
             fail(String(args.name))
             onRefresh?.()
           }
-        }catch{/* Validation can fail before the first record is saved. */}
+        } catch {
+          /* Validation can fail before the first record is saved. */
+        }
       }
     } finally {
       setBusy(false)
@@ -313,10 +344,24 @@ export function DeployModal({
             file: draft.file.trim(),
             window: draft.window.trim(),
           }
-        : { ...fields(), name: draft.name, yaml: draft.yaml, overrides: draft.overrides, env: draft.env,pull:draft.pull,registryAccount:draft.registryAccount,imageUpdates:draft.imageUpdates,force:draft.force,interval:draft.interval,window:draft.window.trim() }
+        : {
+            ...fields(),
+            name: draft.name,
+            yaml: draft.yaml,
+            overrides: draft.overrides,
+            env: draft.env,
+            pull: draft.pull,
+            registryAccount: draft.registryAccount,
+            safeUpdate: !!draft.safeUpdate,
+            imageUpdates: draft.imageUpdates,
+            force: draft.force,
+            interval: draft.interval,
+            window: draft.window.trim(),
+          }
     if (data.source === 'editor' && !data.yaml.trim())
       return setError('Enter your Compose YAML or choose a template.')
-    if (data.source === 'editor' && draft.imageUpdates && !['','always'].includes(draft.pull))return setError('Use Default or Always pull with scheduled image updates.')
+    if (data.source === 'editor' && draft.imageUpdates && !['', 'always'].includes(draft.pull))
+      return setError('Use Default or Always pull with scheduled image updates.')
     if (data.source === 'git') {
       let valid = false
       try {
@@ -381,8 +426,15 @@ export function DeployModal({
         }
       >
         <div className="stack-page col">
-          <ServiceHealth call={call} name={finished.name} onRollback={onDone} readOnly={readOnly || gitOnly} />
-          <a className="link" href={'#/stacks/view/'+encodeURIComponent(finished.name)}>Open stack and service logs</a>
+          <ServiceHealth
+            call={call}
+            name={finished.name}
+            onRollback={onDone}
+            readOnly={readOnly || gitOnly}
+          />
+          <a className="link" href={'#/stacks/view/' + encodeURIComponent(finished.name)}>
+            Open stack and service logs
+          </a>
         </div>
       </ResourcePage>
     )
@@ -421,7 +473,7 @@ export function DeployModal({
     'Templates',
     ...(!project && !copy ? ['Sources'] : []),
     ...(project ? ['Revisions'] : []),
-    ...(project && !project.imported && (!gitOnly||project.source==='git') ? ['Webhook'] : []),
+    ...(project && !project.imported && (!gitOnly || project.source === 'git') ? ['Webhook'] : []),
     ...(project && !demo ? ['Settings'] : []),
   ]
   const history = project
@@ -468,7 +520,7 @@ export function DeployModal({
             : copy
               ? 'Duplicate stack'
               : name
-                ? 'Configure ' + (project?.displayName || name)
+                ? tr('Configure') + ' ' + (project?.displayName || name)
                 : 'Deploy stack'
       }
       icon={
@@ -480,20 +532,36 @@ export function DeployModal({
           : page === 'Templates'
             ? 'Browse reusable Compose definitions'
             : name
-              ? 'Deployment · Docker project ' + name
+              ? tr('Deployment · Docker project') + ' ' + name
               : copy
-                ? 'Copy of ' + original
+                ? tr('Copy of') + ' ' + original
                 : 'Create a Docker Compose project'
       }
       onClose={cancel}
-      status={deploying ? <span className="pill">Running in background</span> : unsaved && <span className="pill">Unsaved changes</span>}
+      status={
+        deploying ? (
+          <span className="pill">Running in background</span>
+        ) : (
+          unsaved && <span className="pill">Unsaved changes</span>
+        )
+      }
     >
       <div className="stack-page col">
         {navigation.confirmation}
         {readOnly && <div className="notice">Read-only mode. Deployment changes are unavailable.</div>}
-        {failed && <div className="col"><ServiceHealth call={call} name={failed} readOnly={readOnly || gitOnly} onRollback={text=>navigation.leave(()=>onDone(text))}/>
-          <a href={'#/stacks/view/'+encodeURIComponent(failed)} className="link">Open saved stack and service logs</a>
-        </div>}
+        {failed && (
+          <div className="col">
+            <ServiceHealth
+              call={call}
+              name={failed}
+              readOnly={readOnly || gitOnly}
+              onRollback={(text) => navigation.leave(() => onDone(text))}
+            />
+            <a href={'#/stacks/view/' + encodeURIComponent(failed)} className="link">
+              Open saved stack and service logs
+            </a>
+          </div>
+        )}
         {review ? (
           <>
             {alert}
@@ -512,8 +580,8 @@ export function DeployModal({
           </>
         ) : prompt ? (
           <section className="panel stack-section stack-confirm col" aria-label="Confirm action">
-            <h2>{prompt.title}</h2>
-            <p className="muted">{prompt.text}</p>
+            <h2>{tr(prompt.title)}</h2>
+            <p className="muted">{tr(prompt.text)}</p>
             {alert}
             <div className="stack-buttons">
               <button autoFocus disabled={busy} onClick={cancel}>
@@ -524,7 +592,7 @@ export function DeployModal({
                 className={prompt.danger ? 'danger' : 'primary'}
                 onClick={prompt.run}
               >
-                {busy ? 'Working…' : prompt.action}
+                {busy ? 'Working…' : tr(prompt.action)}
               </button>
             </div>
           </section>
@@ -545,7 +613,7 @@ export function DeployModal({
                         setError('')
                       }}
                     >
-                      <Icon /> {p === 'Templates' ? 'App Store' : p}
+                      <Icon /> {p === 'Templates' ? 'App Store' : tr(p)}
                     </button>
                   )
                 })}
@@ -565,14 +633,14 @@ export function DeployModal({
                 setBusy={setBusy}
                 apply={(item) => {
                   patch({
-                    ...fields(undefined,gitOnly),
+                    ...fields(undefined, gitOnly),
                     name: draft.name || item.name,
-                    source: item.source==='git'?'git':'editor',
-                    repository:item.repository||'',
-                    branch:item.branch||'main',
-                    tag:!!item.tag,
-                    file:item.file||'compose.yaml',
-                    files:item.files||[],
+                    source: item.source === 'git' ? 'git' : 'editor',
+                    repository: item.repository || '',
+                    branch: item.branch || 'main',
+                    tag: !!item.tag,
+                    file: item.file || 'compose.yaml',
+                    files: item.files || [],
                     yaml: item.yaml,
                     overrides: item.overrides,
                     env: item.env || '',
@@ -639,7 +707,13 @@ export function DeployModal({
                               ...fields(project, gitOnly),
                               name: project.name.slice(0, 58) + '-copy',
                               interval: 0,
-                              env: '',force:false,credential:'',registryAccount:'',stablePaths:false,imageUpdates:false,window:'',
+                              env: '',
+                              force: false,
+                              credential: '',
+                              registryAccount: '',
+                              stablePaths: false,
+                              imageUpdates: false,
+                              window: '',
                             })
                             setCopy(true)
                             setPage('Configuration')
@@ -724,7 +798,13 @@ export function DeployModal({
                             disabled={gitOnly || busy}
                             value={draft.source}
                             onChange={(event) => {
-                              patch({ source: event.target.value as Form['source'],force:false,interval:0,window:'',imageUpdates:false })
+                              patch({
+                                source: event.target.value as Form['source'],
+                                force: false,
+                                interval: 0,
+                                window: '',
+                                imageUpdates: false,
+                              })
                               setError('')
                             }}
                           >
@@ -763,6 +843,21 @@ export function DeployModal({
                               </button>
                             ))}
                         </div>
+                        <button type="button" aria-expanded={visual} onClick={() => toggleVisual(!visual)}>
+                          <Layers3 />
+                          {visual ? 'Hide visual builder' : 'Visual builder'}
+                        </button>
+                        {visual && (
+                          <Suspense fallback={<small>Loading diagram…</small>}>
+                            <VisualCompose
+                              yaml={draft.yaml}
+                              stack={draft.name}
+                              containers={containers}
+                              write={(yaml) => patch({ yaml })}
+                              disabled={busy || readOnly}
+                            />
+                          </Suspense>
+                        )}
                         <textarea
                           required
                           id="compose-yaml"
@@ -793,7 +888,9 @@ export function DeployModal({
                                 disabled={busy}
                                 placeholder="https://github.com/org/project.git"
                                 value={draft.repository}
-                                onChange={(event) => patch({ repository: event.target.value,credential:'' })}
+                                onChange={(event) =>
+                                  patch({ repository: event.target.value, credential: '' })
+                                }
                               />
                             </label>
                             <label>
@@ -819,7 +916,15 @@ export function DeployModal({
                               />
                             </label>
                           </div>
-                          {!demo && <GitCredentialSelector call={call} repository={draft.repository} value={draft.credential} change={credential=>patch({credential})} disabled={busy||readOnly}/>}
+                          {!demo && (
+                            <GitCredentialSelector
+                              call={call}
+                              repository={draft.repository}
+                              value={draft.credential}
+                              change={(credential) => patch({ credential })}
+                              disabled={busy || readOnly}
+                            />
+                          )}
                           {!demo && (
                             <GitCheck
                               credential={draft.credential}
@@ -831,10 +936,27 @@ export function DeployModal({
                               tag={draft.tag}
                             />
                           )}
-                          {!gitOnly && !demo && <>
-                            <label className="check"><input type="checkbox" checked={draft.stablePaths} disabled={busy} onChange={event=>patch({stablePaths:event.target.checked})}/> Use a stable project directory</label>
-                            {draft.stablePaths && <p className="notice">All relative paths resolve under ZENTAURI_GIT_BIND_ROOT/{draft.name||'project'}. Pre-create the project directory and bind sources at the same path on this Docker host and server. Implicit .env loading is disabled.</p>}
-                          </>}
+                          {!gitOnly && !demo && (
+                            <>
+                              <label className="check">
+                                <input
+                                  type="checkbox"
+                                  checked={draft.stablePaths}
+                                  disabled={busy}
+                                  onChange={(event) => patch({ stablePaths: event.target.checked })}
+                                />{' '}
+                                Use a stable project directory
+                              </label>
+                              {draft.stablePaths && (
+                                <p className="notice">
+                                  All relative paths resolve under ZENTAURI_GIT_BIND_ROOT/
+                                  {draft.name || 'project'}. Pre-create the project directory and bind sources
+                                  at the same path on this Docker host and server. Implicit .env loading is
+                                  disabled.
+                                </p>
+                              )}
+                            </>
+                          )}
                         </section>
                         <section className="panel stack-section col">
                           <h2>
@@ -865,8 +987,23 @@ export function DeployModal({
                               />
                             </label>
                           </div>
-                          {!demo && <label className="check"><input type="checkbox" checked={draft.force} disabled={busy} onChange={event=>patch({force:event.target.checked})}/> Reapply on every poll, even if the commit is unchanged</label>}
-                          {draft.force && <p className="notice">Each poll can start stopped services or replace containers. Select Always pull to check for new images under the same tag.</p>}
+                          {!demo && (
+                            <label className="check">
+                              <input
+                                type="checkbox"
+                                checked={draft.force}
+                                disabled={busy}
+                                onChange={(event) => patch({ force: event.target.checked })}
+                              />{' '}
+                              Reapply on every poll, even if the commit is unchanged
+                            </label>
+                          )}
+                          {draft.force && (
+                            <p className="notice">
+                              Each poll can start stopped services or replace containers. Select Always pull
+                              to check for new images under the same tag.
+                            </p>
+                          )}
                           <div className="muted">
                             Set the interval to 0 to disable polling. The optional time window applies to
                             polling and webhooks only.
@@ -874,19 +1011,74 @@ export function DeployModal({
                         </section>
                       </>
                     )}
-                    {!demo && draft.source==='editor' && <section className="panel stack-section col">
-                      <h2><Clock3/> Automatic image updates</h2>
-                      <label className="check"><input type="checkbox" checked={draft.imageUpdates} disabled={busy} onChange={event=>patch({imageUpdates:event.target.checked,force:false,interval:event.target.checked?60:0,window:''})}/> Poll tagged images and deploy updates automatically</label>
-                      {draft.imageUpdates&&<>
-                        <div className="form-grid">
-                          <label>Poll interval (minutes)<input required type="number" step={1} min={1} max={10080} value={draft.interval||''} onChange={event=>patch({interval:Number(event.target.value)})}/></label>
-                          <label>Change window (UTC)<input pattern="([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="22:00-03:00" value={draft.window} onChange={event=>patch({window:event.target.value})}/></label>
-                        </div>
-                        <label className="check"><input type="checkbox" checked={draft.force} disabled={busy} onChange={event=>patch({force:event.target.checked})}/> Pull and reapply on every poll without checking for digest changes first</label>
-                        <div className="notice">Automation may recreate containers. All services must be running, match the saved definition and use images without builds. A change to one tag triggers the whole project. Back up persistent data first.</div>
-                        <small>Local default context · up to 24 services · Default or Always pull only. A change window also limits editor webhooks.</small>
-                      </>}
-                    </section>}
+                    {!demo && draft.source === 'editor' && (
+                      <section className="panel stack-section col">
+                        <h2>
+                          <Clock3 /> Automatic image updates
+                        </h2>
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={draft.imageUpdates}
+                            disabled={busy}
+                            onChange={(event) =>
+                              patch({
+                                imageUpdates: event.target.checked,
+                                force: false,
+                                interval: event.target.checked ? 60 : 0,
+                                window: '',
+                              })
+                            }
+                          />{' '}
+                          Poll tagged images and deploy updates automatically
+                        </label>
+                        {draft.imageUpdates && (
+                          <>
+                            <div className="form-grid">
+                              <label>
+                                Poll interval (minutes)
+                                <input
+                                  required
+                                  type="number"
+                                  step={1}
+                                  min={1}
+                                  max={10080}
+                                  value={draft.interval || ''}
+                                  onChange={(event) => patch({ interval: Number(event.target.value) })}
+                                />
+                              </label>
+                              <label>
+                                Change window (UTC)
+                                <input
+                                  pattern="([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]"
+                                  placeholder="22:00-03:00"
+                                  value={draft.window}
+                                  onChange={(event) => patch({ window: event.target.value })}
+                                />
+                              </label>
+                            </div>
+                            <label className="check">
+                              <input
+                                type="checkbox"
+                                checked={draft.force}
+                                disabled={busy}
+                                onChange={(event) => patch({ force: event.target.checked })}
+                              />{' '}
+                              Pull and reapply on every poll without checking for digest changes first
+                            </label>
+                            <div className="notice">
+                              Automation may recreate containers. All services must be running, match the
+                              saved definition and use images without builds. A change to one tag triggers the
+                              whole project. Back up persistent data first.
+                            </div>
+                            <small>
+                              Local default context · up to 24 services · Default or Always pull only. A
+                              change window also limits editor webhooks.
+                            </small>
+                          </>
+                        )}
+                      </section>
+                    )}
                     {!demo && (
                       <StackInputs
                         gitOnly={gitOnly}
@@ -900,19 +1092,54 @@ export function DeployModal({
                     )}
                   </div>
                   <aside className="col">
-                    {!demo&&<section className="panel stack-section col">
-                      <h2><Database/> Images</h2>
-                      <RegistrySelector call={call} value={draft.registryAccount} onChange={(registryAccount:string)=>patch({registryAccount})}/>
-                      <label>Image pull policy
-                        <select disabled={busy} value={draft.pull} onChange={e=>patch({pull:e.target.value})}>
-                          <option value="">Default · pull on redeploy and automation</option>
-                          <option value="always">Always pull</option>
-                          <option value="policy">Use Compose policy</option>
-                          <option value="never">Never pull · local images only</option>
-                        </select>
-                      </label>
-                      <small>The default follows Compose on save and rollback. Scheduled checks run only when the stack is reapplied.</small>
-                    </section>}
+                    {!demo && (
+                      <section className="panel stack-section col">
+                        <h2>
+                          <Database /> Images
+                        </h2>
+                        <RegistrySelector
+                          call={call}
+                          value={draft.registryAccount}
+                          onChange={(registryAccount: string) => patch({ registryAccount })}
+                        />
+                        <label>
+                          Image pull policy
+                          <select
+                            disabled={busy}
+                            value={draft.pull}
+                            onChange={(e) => patch({ pull: e.target.value })}
+                          >
+                            <option value="">Default · pull on redeploy and automation</option>
+                            <option value="always">Always pull</option>
+                            <option value="policy">Use Compose policy</option>
+                            <option value="never">Never pull · local images only</option>
+                          </select>
+                        </label>
+                        {draft.source === 'editor' && !changeControl && (
+                          <>
+                            <label className="check">
+                              <input
+                                type="checkbox"
+                                checked={!!draft.safeUpdate}
+                                disabled={busy}
+                                onChange={(event) => patch({ safeUpdate: event.target.checked })}
+                              />
+                              Safe update
+                            </label>
+                            <small>
+                              Local editor stacks only. Wait for services, back up writable Docker volumes
+                              before updates and restore the previous images if startup fails. Keep one
+                              running container per service and the same service names. Bind mounts need a
+                              separate backup. Data is never automatically reverted.
+                            </small>
+                          </>
+                        )}
+                        <small>
+                          The default follows Compose on save and rollback. Scheduled checks run only when the
+                          stack is reapplied.
+                        </small>
+                      </section>
+                    )}
                     <section className="panel stack-section col">
                       <h2>
                         <Rocket /> Deployment
@@ -926,7 +1153,7 @@ export function DeployModal({
                         <dd>{draft.source === 'editor' ? 'Compose editor' : 'Git repository'}</dd>
                         <dt>Compose files</dt>
                         <dd>
-                          {1 + draft.overrides.length + (draft.source==='git' ? draft.files.length : 0)}
+                          {1 + draft.overrides.length + (draft.source === 'git' ? draft.files.length : 0)}
                         </dd>
                         {draft.source === 'git' ? (
                           <>
@@ -946,7 +1173,8 @@ export function DeployModal({
                       </dl>
                       {clearsWebhook && (
                         <div className="notice">
-                          Saving this configuration revokes the existing webhook URL. Create a fresh URL after deployment.
+                          Saving this configuration revokes the existing webhook URL. Create a fresh URL after
+                          deployment.
                         </div>
                       )}
                       <div className="stack-trust muted">
@@ -1065,7 +1293,9 @@ export function DeployModal({
                             </td>
                             <td>{formatDate(row.time)}</td>
                             <td>
-                              {!demo && project && <RevisionSource call={call} name={project.name} revision={row.revision}/>}
+                              {!demo && project && (
+                                <RevisionSource call={call} name={project.name} revision={row.revision} />
+                              )}
                               {row.revision === project?.revision && project.status === 'deployed' ? (
                                 <span className="pill good">
                                   {project?.imported ? 'Saved copy' : 'Current'}
@@ -1106,10 +1336,15 @@ export function DeployModal({
               <div className="stack-layout">
                 <section className="panel stack-section col">
                   <h2>
-                    <Webhook /> {project.source==='git'?'Git':'Editor'} deployment webhook
+                    <Webhook /> {project.source === 'git' ? 'Git' : 'Editor'} deployment webhook
                   </h2>
                   <div className="muted">
-                    Send a POST request to {project.source==='git'?'deploy the current commit on the saved branch or tag':'redeploy the saved Compose files and .env values'}. Anyone with this URL can trigger deployment. Request parameters cannot change variables, images or the pull policy.
+                    Send a POST request to{' '}
+                    {project.source === 'git'
+                      ? 'deploy the current commit on the saved branch or tag'
+                      : 'redeploy the saved Compose files and .env values'}
+                    . Anyone with this URL can trigger deployment. Request parameters cannot change variables,
+                    images or the pull policy.
                   </div>
                   {demo && (
                     <div className="notice">Demo URLs are examples and cannot trigger deployments.</div>
@@ -1119,12 +1354,22 @@ export function DeployModal({
                       {project.webhookEnabled ? 'Active' : 'Disabled'}
                     </span>
                   )}
-                  {!demo && <label>Pull policy for new URL
-                    <select value={hookPull} disabled={busy||readOnly} onChange={e=>setHookPull(e.target.value)}>
-                      <option value="">Use saved deployment policy</option><option value="always">Always pull</option><option value="policy">Use Compose policy</option><option value="never">Never pull</option>
-                    </select>
-                    <small>Changing this option requires generating a new URL.</small>
-                  </label>}
+                  {!demo && (
+                    <label>
+                      Pull policy for new URL
+                      <select
+                        value={hookPull}
+                        disabled={busy || readOnly}
+                        onChange={(e) => setHookPull(e.target.value)}
+                      >
+                        <option value="">Use saved deployment policy</option>
+                        <option value="always">Always pull</option>
+                        <option value="policy">Use Compose policy</option>
+                        <option value="never">Never pull</option>
+                      </select>
+                      <small>Changing this option requires generating a new URL.</small>
+                    </label>
+                  )}
                   {webhook && <WebhookURL key={webhook} url={webhook} />}
                   <div className="stack-buttons">
                     <button onClick={cancel}>Close</button>
@@ -1166,14 +1411,31 @@ export function DeployModal({
                     <GitBranch /> Saved target
                   </h2>
                   <dl className="stack-facts">
-                    {project.source==='git'?<><dt>Repository</dt>
-                    <dd>{project.repository}</dd>
-                    <dt>{project.tag ? 'Tag' : 'Branch'}</dt>
-                    <dd><code>{project.branch}</code></dd></>:<>
-                      <dt>Revision</dt><dd><code>{project.revision}</code></dd>
-                      <dt>Variables</dt><dd>{project.env?'Saved .env':'No .env'}</dd>
-                    </>}
-                    {project.webhookEnabled&&<><dt>Pull option</dt><dd>{project.webhookPull||'Saved policy'}</dd></>}
+                    {project.source === 'git' ? (
+                      <>
+                        <dt>Repository</dt>
+                        <dd>{project.repository}</dd>
+                        <dt>{project.tag ? 'Tag' : 'Branch'}</dt>
+                        <dd>
+                          <code>{project.branch}</code>
+                        </dd>
+                      </>
+                    ) : (
+                      <>
+                        <dt>Revision</dt>
+                        <dd>
+                          <code>{project.revision}</code>
+                        </dd>
+                        <dt>Variables</dt>
+                        <dd>{project.env ? 'Saved .env' : 'No .env'}</dd>
+                      </>
+                    )}
+                    {project.webhookEnabled && (
+                      <>
+                        <dt>Pull option</dt>
+                        <dd>{project.webhookPull || 'Saved policy'}</dd>
+                      </>
+                    )}
                     <dt>Window</dt>
                     <dd>{project.window ? project.window + ' UTC' : 'Any time'}</dd>
                   </dl>
@@ -1187,35 +1449,93 @@ export function DeployModal({
   )
 }
 
-function RevisionSource({call,name,revision}:{call:Props['call'];name:string;revision:string}){
-  const [expanded,show]=useState(false)
-  const [data,set]=useState<{files:string[];yaml:string;overrides?:string[];source:string}>()
-  const [error,warn]=useState('')
-  const [busy,working]=useState(false)
-  async function load(){
-    working(true);warn('')
-    try{set(await call('deploy.revision',{name,revision}))}
-    catch(e){warn(message(e))}
-    finally{working(false)}
+function RevisionSource({ call, name, revision }: { call: Props['call']; name: string; revision: string }) {
+  const [expanded, show] = useState(false)
+  const [data, set] = useState<{ files: string[]; yaml: string; overrides?: string[]; source: string }>()
+  const [error, warn] = useState('')
+  const [busy, working] = useState(false)
+  async function load() {
+    working(true)
+    warn('')
+    try {
+      set(await call('deploy.revision', { name, revision }))
+    } catch (e) {
+      warn(message(e))
+    } finally {
+      working(false)
+    }
   }
-  useEffect(()=>{
-    if(!data)return
-    const hide=()=>{set(undefined);show(false)}
-    const timer=window.setTimeout(hide,60000)
-    document.addEventListener('visibilitychange',hide)
-    return()=>{window.clearTimeout(timer);document.removeEventListener('visibilitychange',hide)}
-  },[data])
-  return <div className="stack-revision">
-    <button type="button" disabled={busy} onClick={()=>{show(!expanded);set(undefined);warn('')}}>{expanded?'Hide files':'View files'}</button>
-    {expanded&&<div className="col">
-      {!data?<><p>Saved YAML may contain secrets. Files hide after 60 seconds or when you leave this tab.</p>
-        <button type="button" disabled={busy} onClick={load}>{busy?'Loading…':'Show revision files'}</button></>:<>
-        <p>{data.files.join(' → ')}</p>
-        {data.source==='git'&&<small>Inspect repository files at the recorded commit. Only local overrides are shown below.</small>}
-        {data.yaml&&<textarea readOnly value={data.yaml} aria-label="Saved YAML" rows={10} className="stack-editor"/>}
-        {data.overrides?.map((text,index)=><textarea className="stack-editor" key={index} rows={6} readOnly aria-label={'Saved override '+(index+1)} value={text}/>)}
-      </>}
-      {error&&<div role="alert" className="error">{error}</div>}
-    </div>}
-  </div>
+  useEffect(() => {
+    if (!data) return
+    const hide = () => {
+      set(undefined)
+      show(false)
+    }
+    const timer = window.setTimeout(hide, 60000)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [data])
+  return (
+    <div className="stack-revision">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          show(!expanded)
+          set(undefined)
+          warn('')
+        }}
+      >
+        {expanded ? 'Hide files' : 'View files'}
+      </button>
+      {expanded && (
+        <div className="col">
+          {!data ? (
+            <>
+              <p>Saved YAML may contain secrets. Files hide after 60 seconds or when you leave this tab.</p>
+              <button type="button" disabled={busy} onClick={load}>
+                {busy ? 'Loading…' : 'Show revision files'}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>{data.files.join(' → ')}</p>
+              {data.source === 'git' && (
+                <small>
+                  Inspect repository files at the recorded commit. Only local overrides are shown below.
+                </small>
+              )}
+              {data.yaml && (
+                <textarea
+                  readOnly
+                  value={data.yaml}
+                  aria-label="Saved YAML"
+                  rows={10}
+                  className="stack-editor"
+                />
+              )}
+              {data.overrides?.map((text, index) => (
+                <textarea
+                  className="stack-editor"
+                  key={index}
+                  rows={6}
+                  readOnly
+                  aria-label={tr('Saved override') + ' ' + (index + 1)}
+                  value={text}
+                />
+              ))}
+            </>
+          )}
+          {error && (
+            <div role="alert" className="error">
+              {error}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }

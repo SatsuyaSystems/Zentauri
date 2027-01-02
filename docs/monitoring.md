@@ -1,10 +1,16 @@
 # Fleet health and monitoring
 
+Open [Monitoring Pro](infra6.md) for a custom interval, current processes, memory breakdown, peer connections and a combined event timeline.
+
 For the 30-day CPU, memory, restart and event timeline per container ID, see [Daily Docker operations](local-v1.md). The aggregate dashboard chart has a shorter retention period.
 
 Open **Environments** to check authorized hosts side by side. Use the filters to find hosts by name, group, tag or health. The page checks two contexts at a time. **Check health** repeats the inspection. **Discover contexts** refreshes the list of authorized contexts configured on the server. A stopped container alone does not count as an incident.
 
 The dashboard retains up to 24 hours of aggregate CPU and memory samples for each context. Browser refreshes update the live chart. The server persists at most one point every 30 seconds. Gaps larger than three minutes break the chart line. History is pruned when the context is read again. Use a new context name for a replacement host.
+
+## Compare a container over time
+
+Open **Insights → History** on the default environment. Compare equal time windows by immutable container ID. Enable optional six-hour writable layer sampling under **Storage explorer**. See [measurements and limitations](insights.md).
 
 ## Connect a Docker host with Zentauri Agent
 
@@ -24,10 +30,10 @@ The release script reads the controller version from Cargo.toml. The agent crate
 
 Pending setup commands use the current controller release. Updating the controller does not replace running agents on other hosts. Keep their original identity directory and controller binding when upgrading them.
 
-Alternatively, transfer a saved image for the target architecture over a trusted channel. To create that file on a machine that has already built the image, run `docker image save zentauri-agent:1.7.0 | gzip > zentauri-agent-1.7.0-linux-amd64.tar.gz` for Linux amd64. Confirm its checksum against an independent trusted copy. Then load it on the target.
+Alternatively, transfer a saved image for the target architecture over a trusted channel. To create that file on a machine that has already built the image, run `docker image save zentauri-agent:6.0.0 | gzip > zentauri-agent-6.0.0-linux-amd64.tar.gz` for Linux amd64. Confirm its checksum against an independent trusted copy. Then load it on the target.
 
 ```sh
-docker image load -i zentauri-agent-1.7.0-linux-amd64.tar.gz
+docker image load -i zentauri-agent-6.0.0-linux-amd64.tar.gz
 ```
 
 ### Link once

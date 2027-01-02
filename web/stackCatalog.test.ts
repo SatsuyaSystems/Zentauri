@@ -10,7 +10,7 @@ test('templates keep credentials out of definitions and expose only loopback por
     const service = JSON.parse(generated.yaml).services[app.service]
     assert.equal(service.environment.PASSWORD, '${PASSWORD?required}')
     assert.equal(service.ports[0], '127.0.0.1:4111:' + app.target)
-    if (app.name !== 'Nginx') assert.equal(service.volumes[0].type, 'volume')
+    if (app.path && app.name !== 'Nginx') assert.equal(service.volumes[0].type, 'volume')
   }
 })
 test('bind mounts require existing paths, avoid substitutions and make web content read only', () => {

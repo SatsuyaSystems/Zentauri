@@ -6,6 +6,12 @@ import {
   Box,
   Clock,
   FolderOpen,
+  Gamepad2,
+  Globe2,
+  FileSliders,
+  CalendarClock,
+  Users,
+  Copy,
   HardDrive,
   Layers,
   LayoutGrid,
@@ -23,10 +29,18 @@ import { canAct, resourceHash } from './resourceRoutes'
 import { CopyText, Loading } from './ui'
 import { deferStackNavigation } from './stackNavigation'
 import { GameArt } from './GameArt'
-import { gameBinding, games, type Game } from './gameServers'
+import { gameBinding, games, type Game } from './gameServers.ts'
 import { GameRemoval } from './GameRemoval'
 import { GameFiles } from './GameFiles'
 import { GameBackups } from './GameBackups'
+import { GameConsole } from './GameConsole'
+import { GameShare } from './GameShare'
+import { GameMaintenance } from './GameMaintenance'
+import { GameProperties } from './GameProperties'
+import { GamePro } from './GamePro'
+import { Profiles } from './GameAnalysis'
+import { GameWorlds } from './GameWorlds'
+import { GamePlayers, GameTasks, GameClone } from './GameHub'
 import type { GameProps } from './GameServers'
 import type { Call } from './Resources'
 import { readSettings, type GameStatus, type EditGame, type GameProject } from './gameEditor'
@@ -38,24 +52,54 @@ type Props = GameProps & {
   remove: (key: string, review: string, name: string) => void
   renderEdit: (edit: EditGame) => ReactNode
 }
-const tabs = [
+const pages = [
   ['overview', 'Overview', LayoutGrid],
+  ['console', 'Players & RCON', Users],
+  ['portal', 'Player portal', Users],
+  ['analysis', 'Map & mods', Globe2],
   ['settings', 'Settings', Settings2],
+  ['properties', 'Properties', FileSliders],
+  ['worlds', 'Worlds', Globe2],
   ['files', 'Files', FolderOpen],
   ['backups', 'Backups', Archive],
+  ['maintenance', 'Maintenance', CalendarClock],
+  ['clone', 'Clone', Copy],
+  ['share', 'Share', Users],
   ['remove', 'Remove', Trash2],
 ] as const
 
 export function GameManager(props: Props) {
   const { c, game, data, call, refresh, session, connected } = props
   const base = '#/game-servers/' + c.id
-  const tab = tabs.find(([id]) => id === props.view)?.[0] || 'overview'
+  const java = game === 'java'
+  const tabs = pages.filter(([id]) =>
+    id === 'portal' || id === 'analysis'
+      ? !!session.user?.admin &&
+        props.context === 'default' &&
+        !session.restricted &&
+        (id === 'portal' || java)
+      : id === 'share'
+        ? !!session.user?.admin
+        : id === 'console'
+          ? java
+          : id === 'properties' || id === 'worlds'
+            ? java || game === 'bedrock'
+            : true,
+  )
+  const tab =
+    props.view === 'clone-settings' ? 'settings' : tabs.find(([id]) => id === props.view)?.[0] || 'overview'
   const [status, setStatus] = useState<GameStatus>()
   const [error, warn] = useState('')
   const [busy, work] = useState('')
   const [issue, report] = useState('')
   const [confirm, ask] = useState('')
   const seq = useRef(0)
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const active = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (active && nav.current && nav.current.scrollWidth > nav.current.clientWidth)
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [tab])
   const [epoch, reset] = useState(0)
   const reload = useCallback(async () => {
     const request = ++seq.current
@@ -129,6 +173,8 @@ export function GameManager(props: Props) {
   }
   const running = status?.running || !['created', 'exited'].includes(c.state)
   const readOnly = !!busy || running || !status?.writable
+  const enabled =
+    connected && !busy && !session.maintenance && !session.gitOnly && !session.changeControl && !c.protected
   const port = gameBinding(c, game)
   const host = port?.addr
   const address =
@@ -156,6 +202,12 @@ export function GameManager(props: Props) {
         </div>
         {!c.protected && connected && !session.maintenance && (
           <div className="gm-actions">
+            {java && session.user?.admin && props.context === 'default' && !session.restricted && (
+              <a className="action-link" href={'#/game-lab?java=' + c.id}>
+                <Gamepad2 />
+                Game lab
+              </a>
+            )}
             {control('start', 'Start server', <Play />)}
             {control('unpause', 'Resume server', <Play />)}
             {control('restart', 'Restart', <RotateCw />)}
@@ -181,7 +233,7 @@ export function GameManager(props: Props) {
           </div>
         </div>
       )}
-      <nav className="gm-tabs" aria-label="Manage game server">
+      <nav ref={nav} className="gm-tabs" aria-label="Manage game server">
         {tabs.map(([id, label, Icon]) => (
           <a key={id} href={base + '/' + id} aria-current={tab === id ? 'page' : undefined}>
             <Icon />
@@ -327,8 +379,10 @@ export function GameManager(props: Props) {
           }
           remove={(review, name) => status && props.remove(status.key, review, name)}
         />
+      ) : tab === 'share' ? (
+        <GameShare c={c} enabled={enabled} call={call} context={props.context} />
       ) : tab === 'settings' ? (
-        <Settings key={epoch} {...props} status={status} error={error} />
+        <Settings key={epoch + ':' + props.view} {...props} status={status} error={error} />
       ) : status ? (
         <>
           <div className="gm-mount">
@@ -346,7 +400,55 @@ export function GameManager(props: Props) {
               </small>
             )}
           </div>
-          {tab === 'files' ? (
+          {tab === 'portal' || tab === 'analysis' ? (
+            <GamePro
+              key={tab + status.key}
+              name={c.name}
+              id={c.id}
+              java={java}
+              storageKey={status.key}
+              call={call}
+              analysis={tab === 'analysis'}
+            />
+          ) : tab === 'console' ? (
+            <>
+              <GameConsole call={bound} enabled={enabled && c.state === 'running'} />
+              <GamePlayers call={bound} />
+            </>
+          ) : tab === 'clone' ? (
+            <GameClone
+              call={bound}
+              raw={call}
+              servers={data.containers}
+              source={c}
+              game={game}
+              base={base}
+              status={status}
+              enabled={enabled && !readOnly}
+              reload={reload}
+              guided={data.deployments.some(
+                (p) => p.name === c.stack && p.source === 'editor' && !p.imported,
+              )}
+            />
+          ) : tab === 'maintenance' ? (
+            <>
+              <GameMaintenance call={bound} status={status} enabled={enabled} java={java} reload={reload} />
+              {java && <GameTasks call={bound} status={status} enabled={enabled} reload={reload} />}
+            </>
+          ) : tab === 'properties' ? (
+            <GameProperties
+              key={status.key + ':' + epoch}
+              call={bound}
+              java={java}
+              readOnly={readOnly || !connected || !!session.maintenance}
+              base={base}
+            />
+          ) : tab === 'worlds' ? (
+            <>
+              {java && <Profiles base={base} storageKey={status.key} />}
+              <GameWorlds call={bound} java={java} readOnly={readOnly || !enabled} base={base} />
+            </>
+          ) : tab === 'files' ? (
             <GameFiles key={status.key + ':' + epoch} call={bound} readOnly={readOnly} />
           ) : (
             <GameBackups key={status.key} status={status} call={bound} reload={reload} readOnly={readOnly} />

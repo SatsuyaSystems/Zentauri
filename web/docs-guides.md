@@ -74,7 +74,7 @@ curl -fsS http://127.0.0.1:7878/healthz
 
 Compose enables the local vault. Keep `/srv/zentauri/installation.key` private and back it up separately. See [Backup Center](#/docs/backup-v1).
 
-Skip the build if all required images for `zentauri:1.7.0` already exist locally. The controller's bind mount maps the host directory to `/data`. The controller uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
+Skip the build if all required images for `zentauri:6.0.0` already exist locally. The controller's bind mount maps the host directory to `/data`. The controller uses `/data/docker` for its Docker configuration. Host CLI contexts do not automatically appear inside the service.
 
 ## Publish on a server
 
@@ -124,13 +124,14 @@ These settings apply to the **controller computer** across all Docker environmen
 
 - Use the standard [Linux Compose installation](#/docs/installation) with rootful Docker Engine. The standalone controller lacks the companion. This setup targets Linux hosts and excludes Docker Desktop, Windows and macOS as servers. Phones, tablets and desktop browsers can be clients.
 - Sign in as a **global administrator** in a browser. Network settings require an interactive session cookie. Personal API tokens cannot manage them. Maintenance mode allows review only.
-- Connect the host to your home router over Ethernet or Wi-Fi. Detection needs a private IPv4 subnet within `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16`, a default route and the router's hardware address (MAC) on the local link. A VPN, isolated guest network or missing gateway can prevent detection.
+- The list includes LAN, Wi-Fi, bridges, VLANs, tunnels and other host adapters. A usable private IPv4 subnet is required. Unavailable adapters show the reason. Choose **Refresh status** to check again. Confirm the network before saving. Only the chosen address is published.
+- A routed connection follows DHCP on the same adapter, subnet and verified router. Direct links without a router use the exact address and link identity. Check the network and approve it again if the link changes or the host restarts. Choosing a Docker bridge can give containers on that bridge access to the sign-in page.
 - Keep this management interface private. Do not forward its port through the router, publish it through a public proxy or expose the Docker socket. If you already run a fixed HTTPS or OIDC gateway, follow the [gateway guide](#/docs/https) before changing deployments.
 
 ## Enable HTTPS at home
 
 1. In [Network access](#/settings/network-access), choose **Enable network access**. A short-lived Docker process reads the host interfaces and exits. Use **Refresh status** to repeat discovery. Saving the trusted network creates the home container from the installed image and starts HTTPS. Cancelling leaves access off.
-2. Select **Network interface**. Check the interface, private subnet and gateway address. For example, a host at `192.168.1.23` can belong to subnet `192.168.1.0/24` with router `192.168.1.1`. Use the values detected on your host. Zentauri also remembers the router's MAC as part of the network identity.
+2. Select **Network interface**. Check the interface, private subnet and gateway address if present. For example, a host at `192.168.1.23` can belong to subnet `192.168.1.0/24` with router `192.168.1.1`. Use the values detected on your host. For routed networks, Zentauri also uses the router's MAC as part of the network identity.
 3. Keep **Local hostname** at `zentauri.local` or choose a unique single name such as `office-pc.local`. Use 1 to 63 lowercase letters, digits or internal hyphens before `.local`. Keep **HTTPS port** at `8443` or choose a free TCP port from `1024` through `65535`, excluding `7878`.
 4. Once you recognize the network, check **I trust this network** and choose **Save changes**. Wait for **Active**. If the status shows **Waiting**, compare the detected network with the saved one before changing anything.
 5. Verify the public certificate on the second device, then open the HTTPS address. Keep the local tab available in case you change the address or turn access off.
@@ -433,7 +434,7 @@ CPU and memory are unlimited by default unless host policy requires limits. Set 
 
 Wait for the result, save any generated password and open **Manage stack** to review startup. Use the displayed address on the Docker host. For MongoDB, authenticate as `root` against `admin`. For PostgreSQL use `postgres` for both the username and initial database. For Nginx, open the HTTP address to check the default site.
 
-See the [first connection table](#/docs/stack-v1/install-an-app-in-one-click) for all nine presets. Choose the full editor below for existing data directories, advanced variables, GPU options or a custom Compose definition.
+See the [first connection table](#/docs/stack-v1/install-an-app-in-one-click) for the original presets and [App Store recipes](#/docs/app-store-2) for the full catalog. Choose the full editor below for existing data directories, advanced variables, GPU options or a custom Compose definition.
 
 ## Permanently remove an installed app
 
@@ -544,10 +545,36 @@ Zentauri suggests an unused project name and checks ports against the current Do
 | Terraria | `passivelemon/terraria-docker:terraria-latest` | `7777/tcp` | `/opt/terraria/config` |
 | Satisfactory | `robtme/satisfactory-server:latest` | `7777/tcp`, `7777/udp`, `8888/tcp` | `/config` |
 | Palworld | `thijsvanloef/palworld-server-docker:latest` | `8211/udp`, `27015/udp` | `/palworld` |
+| Enshrouded | `indifferentbroccoli/enshrouded-server-docker:latest` | `15637/udp` | `/home/steam/enshrouded` |
+| ARK Survival Evolved | `hermsi/ark-server:latest` | `7777/udp`, `7778/udp`, `27015/udp` | `/app` |
+| Rust | `didstopia/rust-server:latest` | `28015/udp`, `28016/udp` | `/steamcmd/rust` |
+| Project Zomboid | `indifferentbroccoli/projectzomboid-server-docker:latest` | `16261/udp`, `16262/udp` | `/project-zomboid-config` |
+| Counter-Strike 2 | `joedwards32/cs2:latest` | `27015/udp` | `/home/steam/cs2-dedicated` |
+| V Rising | `indifferentbroccoli/vrising-server-docker:latest` | `9876/udp`, `9877/udp` | `/data/server-files` |
+| 7 Days to Die | `silentmecha/7dtd:latest` | `26900/udp`, `26901–26902/udp`, `26900/tcp` | `/home/steam/.local/share/7DaysToDie` |
+| Don't Starve Together | `jamesits/dst-server:latest` | `10999/udp`, `11000/udp`, `12346–12347/udp` | `/data` |
+
+### Reuse settings and share access
+
+Use **Export template** to save game options without server credentials, player lists, paths, host ports or world data. On a new server of the same game, choose **Import template** and review the settings. Treat imported mods as executable code.
+
+Use **Share** to grant lifecycle access to one specific game container. Existing permissions still apply. Use an account without a broader environment role for isolated access. Review grants when a container is replaced. Under **Maintenance** an administrator can opt into Discord delivery of scheduled backup and restart results. Java join alerts share player names with the configured Discord destination.
+
+### Other dedicated servers
+
+Check disk space and image requirements before deployment. Counter-Strike 2 uses LAN mode. Project Zomboid persists configuration and saves separately from its downloaded binaries. Don't Starve Together requires a Klei cluster token. 7 Days to Die and Don't Starve Together rely on older community images and fixed game ports. Verify current game compatibility before using either with existing data.
 
 ### Minecraft Java
 
+**Players & RCON** refreshes player names and logs on visible pages. Use commands only on trusted servers. Operator and ban changes take effect immediately. In **Worlds**, review a switch between folders containing a regular `level.dat` on a stopped, guided Java server. One folder is active at a time. Guided Java edits that change mods, the game version, loader or world require a verified checkpoint. Backups of a running Java server need working RCON.
+
+For individual projects, choose an exact Minecraft release with **Fabric**, **Forge**, **NeoForge**, **Paper** or **Purpur**. Open **Browse mods** or **Browse plugins**. Search Modrinth or provide a CurseForge API key for catalog queries. Choose **Versions** and a stable compatible release. Use **Change version** for updates. Check dependencies and client requirements on the project page. The game image installs the selected files when the reviewed stack starts. Changing loaders or game versions requires a fresh compatibility match.
+
 Choose **Vanilla** for the standard server or **Paper** or **Purpur** to run compatible plugins. **Fabric**, **Forge** and **NeoForge** provide mod loaders. Install compatible mods separately and check the client requirements for each mod. A loader alone gives you an empty mod setup.
+
+Choose **Modrinth** or **CurseForge** under **Server type** to install a modpack through the game image. Copy the project slug from its page URL, such as `cobblemon-fabric` from `/modpack/cobblemon-fabric`. Pin a [Modrinth version or ID](https://docker-minecraft-server.readthedocs.io/en/latest/types-and-platforms/mod-platforms/modrinth-modpacks/) or a numeric [CurseForge file ID](https://docker-minecraft-server.readthedocs.io/en/latest/types-and-platforms/mod-platforms/auto-curseforge/). Leave the field blank for a compatible release at startup. Choose Java 17 or newer for built-in CurseForge support. Only use trusted packs. Back up an existing world before switching loaders or versions. The game image downloads packs after deployment. Check its logs if a provider or pack file is unavailable.
+
+Under **World settings → Advanced settings**, set **Sleep when empty (minutes)** to a value from 1 to 1,440 to enable [automatic pausing](https://docker-minecraft-server.readthedocs.io/en/latest/misc/autopause-autostop/autopause/). The Java process pauses when the server stays empty. Connecting wakes it. The container stays running. Zero disables the preset's sleep option. **Idle timeout** separately controls how long inactive players can stay connected.
 
 Under **World settings**, set the game mode and difficulty. Turn off **Allow PvP** if players should avoid damaging one another. For a private group, enter the Java usernames of allowed players in **Whitelist**, separated by commas. Include your own account. The player limit alone allows any eligible player to fill a vacant slot.
 
@@ -585,6 +612,12 @@ Start the [Satisfactory server](https://github.com/robtme/satisfactory-server) w
 
 The [Palworld preset](https://github.com/thijsvanloef/palworld-server-docker) uses a separate UDP query port. Set an optional join password, adjust experience, gathering and capture rates, and choose a death penalty. Check available host memory before deployment. An internal, generated admin password allows the image to save on shutdown. The preset does not publish the admin port.
 
+### Enshrouded and ARK
+
+For [Enshrouded](https://github.com/indifferentbroccoli/enshrouded-server-docker), choose an available UDP query port and a password for the default group. Edit additional player groups in the game configuration after initial startup.
+
+For [ARK Survival Evolved](https://github.com/Hermsi1337/docker-ark-server), choose a map and keep the game port, the adjacent UDP port and the query port available. Copy your generated administrator password. Add trusted Steam Workshop IDs as a comma-separated list. Leave enough disk space for the server installation, map files, mods and backups.
+
 > Treat any server with a password as sensitive. The review masks password values. Compose, the Docker configuration and some game files or backups may contain them. Restrict access to trusted administrators.
 
 ## Invite other players
@@ -603,6 +636,32 @@ Open **Settings** to update a server created with a compatible preset. Change yo
 Zentauri checks the saved revision and actual mount before enabling the guided editor. Compatible Minecraft stacks from 1.1.0 can adopt the new defaults at review. For external projects, custom Compose, additional services or incompatible revisions, open the original stack or use the container settings. A manual change to the Compose file can disable guided editing.
 
 The **Files** and **Backups** tabs require a supported image with a dedicated mount at the path in the table. Use a standard local Docker volume or a supported host folder. Nested mounts and protected containers are excluded. Deployment and storage policies can restrict these tools.
+
+## Manage players and send commands
+
+Use **World statistics** on Minecraft Java to inspect saved play time, deaths and other counters. Enter the world folder and choose **Load statistics**. Game ticks include idle time. Missing entries in the server cache appear as player identifiers. **Maintenance → Scheduled messages & commands** runs repeated Java announcements or RCON commands every 5 to 10,080 minutes. Commands run with administrator privileges and are saved with controller settings. Keep secrets out of them.
+
+Use **Clone → Duplicate settings** to start a new guided project with independent storage, fresh credentials and local access. To copy game files, stop both servers and use **Clone → Copy all game data**. Verify the destination carefully. This replaces all files there, including credentials, after creating verified backups of both mounts. Check the copied configuration before starting the destination.
+
+For a running Minecraft Java server, open **Players & RCON → List players**. Select a player or enter a name, choose a kick, ban, unban or whitelist action and check **Review action** before confirming. Use **Refresh** to see an updated list. The console shows the reply even when a plugin changes the player list format. Keep the saved whitelist in **Settings** up to date because the image can synchronize it at startup.
+
+Enter one command such as `say Maintenance begins in five minutes` in **RCON console**. **Send** runs it immediately with server privileges. Keep secrets out of commands. The controller runs the [bundled client](https://docker-minecraft-server.readthedocs.io/en/latest/sending-commands/commands/) inside the selected container. Leave the RCON port private. If the command fails, check startup logs, wake a sleeping server and verify RCON is enabled.
+
+## Edit properties and transfer a Minecraft world
+
+1. Start the server once to initialize its folders, ask players to leave, then stop the server. Create a verified backup before making changes.
+2. Open **Properties** to change supported values in `server.properties`. **Save changes** checks the original file revision and preserves other entries. Use **Settings** for values the image regenerates from the Compose file. Open **Files** to inspect additional keys.
+3. In **Worlds → Export a world**, select the folder containing `level.dat` under `/data` for Java or `/data/worlds` for Bedrock. Choose **Export and download**. Only this folder is included. Use **Backups** for separate dimensions, mods and server configuration.
+4. On a stopped destination of the same edition, open **Worlds → Import a world**. Select a trusted ZIP or Bedrock `.mcworld` file from your device or a ZIP in the root of **Files**. The archive must contain one `level.dat` at its root or inside a single top-level folder. Keep it within 50,000 entries and 8 GiB unpacked.
+5. Enter an unused world folder name and choose **Import world**. Open **Settings → World folder**, enter that name and review deployment. For external servers, set the world in their original project. Verify the world in game. Uploads and exported ZIPs stay in **Files** until you remove them.
+
+## Schedule restarts and protect updates
+
+Open **Maintenance** and select **Save maintenance** to apply your choices. Scheduled restarts and deployment protection start disabled. Saving resets the interval. Use unrestricted administrator access for these actions.
+
+- Set a restart interval of 1–168 hours. Java can notify players 1–30 minutes in advance. Use zero for no notice. Stopped servers stay stopped. A missed window, failed notice or failed checkpoint skips the restart.
+- Select **Back up and verify before each scheduled restart** for a recovery point before restarting. Choose **Back up before Zentauri applies this stack** to protect managed Compose changes, rollbacks and automatic image deployments. A failed checkpoint blocks the deployment. Direct Docker operations and downloads performed inside a game container are outside this protection.
+- **Create checkpoint now** creates a verified manual copy. Running Java servers need working RCON for a world save. For consistency, stop the game first. Use **Backups** to restore or download the archive. Automatic checkpoints share retention with scheduled game backups, with five retained when there is no regular backup schedule.
 
 ## Manage game files
 
@@ -778,6 +837,7 @@ Expand **Container versions** in [Update Center](#/update-center). Compare the r
 | --- | --- |
 | Tag changed | Review the remote release and decide whether to pull it. |
 | Recreate required | The container still uses another image. Review recreation or update its owning stack. |
+| Local tag differs | A protected container uses a different image ID. Two builds can share a version. Use the Zentauri update controls for the controller, or use Compose for a local build. |
 | Matches local | The image IDs agree. Check the tag again if the remote state matters. |
 | Unknown or Failed | Investigate missing local references or registry access before deciding. |
 
@@ -962,13 +1022,51 @@ Set these values on the service process. For a container, pass them explicitly t
 ## Core options
 
 # release
-## What to explore in 1.7.0
+## What to explore in 6.0.0
 
-- **[App Store](#/docs/templates)** installs nine common applications with generated credentials where needed.
+- [Everyday controls](#/docs/workspace-6) — Reorder columns, select ranges, adjust contrast and set keyboard shortcuts.
+- [Storage cleaner](#/docs/cleaner) — Measure folders, pin images and keep a chosen number of versions.
+- [Visual Compose builder](#/docs/visual-compose) — Connect services, check ports and edit bind mounts in a shared draft.
+- [Wake on demand and Game lab](#/docs/runtime6) — Start services on demand and manage game files, players and backups.
+- [Database Center and Migration Center](#/docs/data6) — Browse local databases, recover a table or transfer app data.
+- [Monitoring Pro, Update lab and Homelab](#/docs/infra6) — Review metrics, test releases and plan host operations.
+- [Local assistant and extensions](#/docs/assistant) — Convert commands, opt into a local model and create cards.
+- [Zentauri Home](#/docs/home-5) — Share a curated app portal, synchronize a dashboard and publish status pages.
+- [Application Center](#/docs/applications) — Find all services, storage, launch addresses and logs for an app.
+- [Storage protection and recovery](#/docs/resilience) — Verify drive identities, move an app, rehearse a restore and approve repairs.
+- [Player access and game tools](#/docs/players) — Share a server, review requests and compare modpacks.
+- [Network Center](#/docs/network-center) — Check live connections, reserve a port and configure local HTTPS.
+- [Automation Studio](#/docs/automation-studio) — Design, simulate and review a workflow with conditions and failure branches.
+- [Security Center](#/docs/security-5) — Set up TOTP, review access, grant temporary privileges and rotate credentials.
+- [Host Manager](#/docs/host-manager) — Preview operating profiles, share a CPU budget and collect host readings.
+- [Marketplace](#/docs/marketplace) — Review a multi-service bundle or verify a signed app catalog.
+- [Controller data and SQLite](#/docs/state-lab) — Understand storage locations and rehearse a migration on a private copy.
+
+### Related guides
+
+- [Home and workspace tools](#/docs/workspace-4) — Set up Home, compare containers, edit live limits and diagnose connections.
+- [Game Center](#/docs/game-center) — Plan a game server, manage worlds and grant temporary access.
+- [App Store Pro](#/docs/store-pro) — Plan groups, review catalog updates and manage database accounts.
+- [Sessions, passkeys and secrets](#/docs/security-center) — Review devices, register a passkey, protect sensitive values and set grant expiry.
+- [Files and storage locations](#/docs/files) — Choose a host folder, edit small files and recover previous versions.
+- [Update Lab and recovery](#/docs/update-lab) — Rehearse a change, check readiness and review restore tests.
+
+- [Personalize the dashboard](#/docs/desktop) and try the launcher, tabs and docked terminal.
+- [Workbench](#/docs/workbench) imports Docker run commands, moves storage, diagnoses crashes and automates maintenance.
+- [Incremental archives](#/docs/archive-center) supports individual file recovery, database exports and test restores.
+- [Application catalog](#/docs/app-catalog) covers imported templates and dependencies.
+- [Game server catalog](#/docs/game-hub) explains mod browsing, cloning and player statistics.
+
+- **[Insights](#/docs/insights)** combines storage measurements, network connections, diagnostics and historical comparisons. Learn how to guard an update and check rollback.
+- **[App proxy](#/docs/sites)** serves local web apps on the trusted home network.
+- **[Install the web app](#/docs/pwa)** on your phone or desktop.
+- **[Game server controls](#/docs/game-servers-2)** covers Minecraft commands, maintenance and world transfers.
+
+- **[App Store](#/docs/templates)** installs 59 common applications with generated credentials where needed.
 - **[Network access](#/docs/network-access)** connects a phone or laptop to the dashboard on a trusted home network.
 - **[Move to stack](#/docs/external/move-a-container-to-a-stack)** adds a standalone container to a managed stack or transfers a service between eligible stacks.
 
-- **[Game servers](#/docs/game-servers)** covers seven presets, player access, game files, scheduled backups and world recovery.
+- **[Game servers](#/docs/game-servers)** covers fifteen presets, player access, game files, scheduled backups and world recovery.
 - **[Host](#/host)** and the [container overview](#/docs/inspect) group runtime details, ports and mounts for easier comparison.
 - **[Registries](#/docs/registry)** shows public image sources alongside configured Docker credentials.
 - **[Logs](#/docs/logs/clear-the-view-for-a-fresh-test)** lets you hide earlier output during a test. **[Audit log](#/docs/audit/clear-local-audit-entries)** lets global administrators remove local records after review.

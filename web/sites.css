@@ -1,0 +1,121 @@
+.sites {
+  container: sites / inline-size;
+}
+.sites,
+.sites form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, 18px);
+}
+.sites .panel-head h2 svg {
+  color: #b896ff;
+}
+.sites .panel-head {
+  border-bottom: 1px solid var(--hair);
+}
+.sites-network,
+.sites-row,
+.sites-login,
+.sites-route,
+.sites-destination {
+  display: grid;
+  align-items: end;
+  gap: 16px;
+  min-width: 0;
+}
+.sites .sites-network {
+  grid-template-columns: minmax(200px, 1fr) minmax(105px, 160px) auto;
+  align-items: center;
+  padding-bottom: 0;
+}
+.sites-network:has(label:nth-of-type(3)) {
+  grid-template-columns: minmax(170px, 1fr) 120px auto 155px;
+}
+.sites-destination {
+  gap: 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sites-hint {
+  padding: var(--panel-y) var(--panel-x);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.sites-hint + .sites-hint {
+  padding-top: 0;
+}
+.sites-route,
+.sites-actions {
+  border-top: 1px solid var(--hair);
+}
+.sites-route {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sites-row {
+  grid-template-columns: minmax(195px, 2fr) minmax(180px, 3fr) auto;
+}
+.sites-name,
+.sites-auth,
+.sites-auth a,
+.sites-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.sites-name span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.sites-name input {
+  min-width: 0;
+}
+.sites-auth,
+.sites-actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.sites-auth a {
+  font-size: 13px;
+}
+.sites-auth a,
+.sites-auth code {
+  overflow-wrap: anywhere;
+}
+.sites-auth a svg {
+  flex: none;
+}
+.sites-login {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sites-actions {
+  justify-content: flex-end;
+}
+@container sites (max-width: 780px) {
+  .sites .sites-network,
+  .sites-network:has(label:nth-of-type(3)) {
+    grid-template-columns: minmax(0, 1fr) minmax(125px, 0.65fr);
+  }
+}
+@container sites (max-width: 570px) {
+  .sites .sites-network,
+  .sites-network:has(label:nth-of-type(3)),
+  .sites-login {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sites-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sites-row button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .sites-row label:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}
+@container sites (max-width: 380px) {
+  .sites-actions button {
+    width: 100%;
+  }
+}

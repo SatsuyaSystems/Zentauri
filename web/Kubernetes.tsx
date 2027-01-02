@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useState, type FormEvent } from 'react'
 import { FileCode2, FileText, History, Plus, RefreshCw, Scaling, ShieldCheck, Upload } from 'lucide-react'
 import type { Call } from './Resources'
@@ -379,7 +380,7 @@ function Resources({
             <Select label="Namespace" value={selected.name} options={namespaces} change={select} />
           </div>
           <div className="row">
-            <span className="muted">Pod security · {selected.security || 'No enforce label'}</span>
+            <span className="muted">Pod security · {selected.security || tr('No enforce label')}</span>
             {!locked && (
               <>
                 <IconButton label="Edit pod security" onClick={() => open({ action: 'security' })}>
@@ -413,14 +414,14 @@ function Resources({
                   setNotice('')
                 }}
               >
-                {titles[key]}
+                {tr(titles[key])}
               </button>
             ))}
           </div>
         </div>
         <div className="panel-head">
           <SearchBox
-            placeholder={'Search ' + titles[group].toLowerCase() + '…'}
+            placeholder={tr('Search ' + titles[group].toLowerCase() + '…')}
             value={query}
             change={search}
           />
@@ -437,7 +438,7 @@ function Resources({
                 Install chart
               </button>
             )}
-            <IconButton label={'Refresh ' + titles[group]} onClick={() => reload((v) => v + 1)}>
+            <IconButton label={tr('Refresh ' + titles[group])} onClick={() => reload((v) => v + 1)}>
               <RefreshCw />
             </IconButton>
           </div>
@@ -461,7 +462,7 @@ function Resources({
                 <thead>
                   <tr>
                     {tabs[group].map((column) => (
-                      <th key={column}>{column}</th>
+                      <th key={column}>{column === 'Type' ? tr('Resource type') : tr(column)}</th>
                     ))}
                     {controls && <th>Actions</th>}
                   </tr>
@@ -588,7 +589,7 @@ function Logs({ call, scope, row, close }: DialogProps & { row: RecordRow }) {
     version,
   )
   return (
-    <Modal title={'Pod logs · ' + row.name} onClose={close} wide>
+    <Modal title={tr('Pod logs') + ' · ' + row.name} onClose={close} wide>
       <div className="col">
         <div className="row spread">
           <Select label="Container" options={names} value={container} change={setContainer} />
@@ -620,7 +621,7 @@ function HistoryDialog({
 }: DialogProps & { row: RecordRow; locked: boolean; open: (d: Dialog) => void }) {
   const { data, error } = useQuery<Inventory>(call, 'kube.history', { ...scope, name: row.name })
   return (
-    <Modal title={'Release history · ' + row.name} onClose={close} wide>
+    <Modal title={tr('Release history') + ' · ' + row.name} onClose={close} wide>
       {error ? (
         <div className="error" role="alert">
           {error}
@@ -727,7 +728,7 @@ function Change({
   }
   return (
     <Modal
-      title={labels[action]}
+      title={tr(labels[action])}
       wide={action === 'apply' || helm}
       onClose={() => {
         if (!busy) close()
@@ -882,7 +883,7 @@ function Change({
             className={preview ? 'primary' : 'danger'}
             disabled={busy || (!preview && (!name || name !== confirm))}
           >
-            {busy ? 'Submitting…' : preview ? 'Review changes' : labels[action]}
+            {busy ? 'Submitting…' : preview ? 'Review changes' : tr(labels[action])}
           </button>
         </div>
       </form>

@@ -24,12 +24,17 @@ async function freePort(udp = false) {
 }
 
 // Isolated controller and Chromium session, shared by opt-in live Docker tests.
-async function withController(data, run, { appStorage = false, recovery = false } = {}) {
+async function withController(
+  data,
+  run,
+  { appStorage = false, recovery = false, projectFixture = false, modelFixture = false } = {},
+) {
   let browser, server, packaged
   try {
     let origin, code
     const target = process.argv[2] || 'target/debug/zentauri'
     if (/^zentauri:[a-z0-9.-]+$/.test(target)) {
+      if (projectFixture) assert.match(data, /^\/tmp\/zentauri-projects-[a-zA-Z0-9]{6}$/)
       packaged = docker(
         'run',
         '--rm',
@@ -42,6 +47,14 @@ async function withController(data, run, { appStorage = false, recovery = false 
         '--tmpfs',
         recovery ? '/data:rw,noexec,nosuid,nodev,size=384m' : '/data:rw,noexec,nosuid,nodev,size=32m',
         ...(appStorage ? ['-v', '/srv/zentauri/apps:/data/apps'] : []),
+        ...(projectFixture
+          ? [
+              '--mount',
+              'type=bind,src=' + data + ',dst=/projects,readonly',
+              '-e',
+              'ZENTAURI_BROWSE_ROOT=/projects',
+            ]
+          : []),
         '--tmpfs',
         '/tmp:rw,noexec,nosuid,nodev,size=32m',
         '--mount',
@@ -52,6 +65,7 @@ async function withController(data, run, { appStorage = false, recovery = false 
         'ZENTAURI_LOCAL_VAULT=1',
         '-e',
         'ZENTAURI_MONITOR_CONTEXTS=',
+        ...(modelFixture ? ['-e', 'ZENTAURI_OLLAMA_URL=http://127.0.0.1:11434'] : []),
         '-d',
         target,
       )
@@ -94,15 +108,16 @@ async function withController(data, run, { appStorage = false, recovery = false 
     }
     browser = await chromium.launch({ headless: true })
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 850 } })
+    const password = randomBytes(24).toString('hex')
     const auth = await ctx.request.post(origin + '/api/auth', {
       headers: { Origin: origin, 'X-Zentauri': '1' },
-      data: { method: 'setup', username: 'owner', password: randomBytes(24).toString('hex'), code },
+      data: { method: 'setup', username: 'owner', password, code },
     })
     assert.equal(auth.status(), 200)
     await ctx.addInitScript(() => {
       if (location.protocol === 'http:') localStorage.setItem('zentauri-poll', '0')
     })
-    await run({ ctx, origin, packaged })
+    await run({ ctx, origin, packaged, password })
   } finally {
     try {
       if (browser) await browser.close()

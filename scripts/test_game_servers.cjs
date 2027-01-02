@@ -232,6 +232,8 @@ async function main() {
       for (const [game, title, image, target] of [
         ['java', /Minecraft Java/i, 'itzg/minecraft-server', '25565/tcp'],
         ['bedrock', /Minecraft Bedrock/i, 'itzg/minecraft-bedrock-server', '19132/tcp'],
+        ['ark', /ARK Survival Evolved/i, 'hermsi/ark-server', '7777/udp'],
+        ['enshrouded', /Enshrouded/i, 'indifferentbroccoli/enshrouded-server-docker', '15637/udp'],
         ['valheim', /Valheim/i, 'ghcr.io/community-valheim-tools/valheim-server', '2456/udp'],
         ['terraria', /Terraria/i, 'passivelemon/terraria-docker', '7777/tcp'],
         ['satisfactory', /Satisfactory/i, 'robtme/satisfactory-server', '7777/tcp'],
@@ -316,6 +318,8 @@ async function main() {
         assert.equal(result.services[0].action, 'Create')
         assert.deepEqual(result.services[0].after, [
           {
+            ark: '/app',
+            enshrouded: '/home/steam/enshrouded',
             factorio: '/factorio',
             valheim: '/config',
             terraria: '/opt/terraria/config',
@@ -327,6 +331,7 @@ async function main() {
         if (game === 'bedrock') {
           for (let udp = 19140; udp <= 19155; udp++) expectedPorts.push(`127.0.0.1:${udp} → ${udp}/udp`)
         }
+        if (game === 'ark') expectedPorts.push('127.0.0.1:7778 → 7778/udp','127.0.0.1:27015 → 27015/udp')
         if (game === 'valheim') expectedPorts.push('127.0.0.1:2457 → 2457/udp')
         if (game === 'satisfactory')
           expectedPorts.push('127.0.0.1:7777 → 7777/udp', '127.0.0.1:8888 → 8888/tcp')

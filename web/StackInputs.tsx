@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Files, Layers3, Plus, Save, Trash2, Upload } from 'lucide-react'
 import type { Args } from './model'
@@ -135,7 +136,7 @@ export function StackInputs({ files, overrides, env, git, busy, patch, fail, gpu
         </details>
       )}
       {list.map((text, i) => {
-        const label = (git?'Repository override ':'Override ') + (i + 1)
+        const label = tr(git ? 'Repository override' : 'Override') + ' ' + (i + 1)
         const field=(git?'git-override-':'override-')+i
         return (
           <div key={i} className="col" style={{ gap: 6 }}>
@@ -152,21 +153,21 @@ export function StackInputs({ files, overrides, env, git, busy, patch, fail, gpu
                 />
               )}
               <IconButton
-                label={'Move ' + label + ' up'}
+                label={tr('Move {label} up').replace('{label}', label)}
                 disabled={busy || i === 0}
                 onClick={() => move(i, -1)}
               >
                 <ArrowUp />
               </IconButton>
               <IconButton
-                label={'Move ' + label + ' down'}
+                label={tr('Move {label} down').replace('{label}', label)}
                 disabled={busy || i === list.length - 1}
                 onClick={() => move(i, 1)}
               >
                 <ArrowDown />
               </IconButton>
               <IconButton
-                label={'Remove ' + label}
+                label={tr('Remove') + ' ' + label}
                 disabled={busy}
                 onClick={() => set(list.filter((_, j) => j !== i))}
               >

@@ -16,7 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backup
 
 SETTINGS = {"access.json", "governance.json", "workloads.json", "enrollment.json",
-            "storage.json", "game-schedules.json", "automation.json", "updates.json", "image-cleanup.json",
+            "storage.json", "game-schedules.json", "game-maintenance.json", "game-commands.json", "game-alerts.json", "state-format.json", "secrets.json", "passkeys.json", "workflows.json", "player-links.json", "automation-studio.json", "player-policies.json", "drive-guards.json", "resilience.json", "portal.json", "home-prefs.json", "push.json", "signins.json", "control.sqlite3", "runtime6.json", "infra6.json", "release-policy.json", "data6-policy.json", "retention6.json", "extensions6.json", "maintenance-profile.json", "automation.json",
+            "updates.json", "image-cleanup.json",
             "vault.check", "registry-profiles.json", "deployments/catalog/snapshot"}
 MAX_INPUT = 32 * 1024**2
 MAX_ENTRIES = 10_000
@@ -58,6 +59,8 @@ def visit(root, staging=None):
     result = {}
     total = 0
     for here, dirs, names, fd in backup.state_entries(root):
+        if here == Path(".") and any(n in names for n in ("control.sqlite3-journal","control.sqlite3-wal")):
+            raise ValueError("Host settings are changing. Retry the snapshot.")
         for name in names:
             relative = here / name
             record = here == Path("deployments") and re.fullmatch(r"[a-f0-9]{64}\.json", name)

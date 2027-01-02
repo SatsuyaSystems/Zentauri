@@ -1,3 +1,7 @@
+import { tr } from './locale'
+import { StoragePlaces } from './StoragePlaces'
+import { usePreference } from './ListViews'
+import { Group, Import, Guided, AppScore, DbSetup, type Likes } from './AppProTools'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -15,15 +19,21 @@ import {
   SlidersHorizontal,
   SquareCode,
 } from 'lucide-react'
-import { siMariadb, siOllama, siUptimekuma } from 'simple-icons'
+import { DatabaseChoice, releaseLink } from './QuickAppsOptions'
+import { sharedApps } from './quickConnections'
+import { TemplateCatalog } from './TemplateCatalog'
+import { StoreIcon } from './QuickAppsIcon'
 import type { Session, Snapshot } from './model'
 import type { Call } from './Resources'
 import { resourceHash } from './resourceRoutes'
-import { AppIcon, CopyText, SearchBox } from './ui'
+import { CopyText, SearchBox } from './ui'
 import { ServiceHealth } from './StackReview'
-import type { BuiltIn } from './stackCatalog'
+import { appStores, companionImages, type BuiltIn } from './stackCatalog'
 import {
   appSlug,
+  availablePort,
+  versionChoices,
+  type Installation,
   installApp,
   installBlock,
   installIssue,
@@ -37,12 +47,15 @@ import {
   type Installed,
   type QuickSettings,
 } from './quickInstall'
-import { InstalledApps, AppRemoval, type Installation } from './AppRemoval'
+import { AppRemoval } from './AppRemoval'
+import { InstalledApps } from './QuickAppsInstalled'
+import { AppTemplates, SaveRecipe } from './QuickAppsTemplates'
 import './stack-pages.css'
 import './quick-apps.css'
 
 type Props = {
   call: Call
+  context?: string
   data: Snapshot
   session: Session
   connected: boolean
@@ -50,29 +63,10 @@ type Props = {
   editStack: (draft: EditorDraft) => void
 }
 const categories = ['All', ...new Set(quickApps.map((app) => app.category))]
-const extraIcons: Record<string, [typeof siMariadb, string]> = {
-  MariaDB: [siMariadb, '#6dc8dc'],
-  Ollama: [siOllama, '#dfdce7'],
-  'Uptime Kuma': [siUptimekuma, '#5cdbb4'],
-}
-
 function AppTitle({ app, tag }: { app: BuiltIn; tag?: string }) {
-  const logo = extraIcons[app.name]
   return (
     <div className="qa-title">
-      {logo ? (
-        <span className="app-icon">
-          <svg viewBox="0 0 24 24" fill={logo[1]} aria-hidden="true">
-            <path d={logo[0].path} />
-          </svg>
-        </span>
-      ) : app.name === 'Valkey' ? (
-        <span className="app-icon">
-          <KeyRound />
-        </span>
-      ) : (
-        <AppIcon image={app.image} />
-      )}
+      <StoreIcon name={app.name} image={app.image} />
       <div>
         <h3>{app.name}</h3>
         <code>{tag === undefined ? app.image : app.image.split(':')[0] + ':' + tag}</code>
@@ -91,7 +85,7 @@ function Password({ value }: { value: string }) {
       mark(true)
       warn('')
     } catch {
-      warn('Clipboard unavailable. Reveal the password to copy it manually.')
+      warn(tr('Clipboard unavailable. Reveal the password to copy it manually.'))
     }
   }
   return (
@@ -124,11 +118,23 @@ function Password({ value }: { value: string }) {
   )
 }
 
-function Success({ installed, call, back }: { installed: Installed; call: Call; back: () => void }) {
+function Success({
+  proxy,
+  installed,
+  call,
+  context,
+  back,
+}: {
+  proxy?: string
+  installed: Installed
+  call: Call
+  context: string
+  back: () => void
+}) {
   const { app, settings, password, volumes } = installed
   const profile = profiles[app.name]
   const address = '127.0.0.1:' + settings.port
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  const local = context === 'default' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   return (
     <div className="qa-result">
       <button className="link" onClick={back}>
@@ -140,7 +146,22 @@ function Success({ installed, call, back }: { installed: Installed; call: Call; 
           <CheckCircle2 />
           {app.name} installed
         </h2>
-        <p>{profile.hint} Startup can take a moment.</p>
+        <p>{tr(profile.hint)} Startup can take a moment.</p>
+        {proxy && (
+          <a
+            href={
+              '#/app-proxy?' +
+              new URLSearchParams({
+                route: proxy,
+                stack: settings.name,
+                port: String(settings.port),
+                internal: String(app.target),
+              })
+            }
+          >
+            Review HTTPS route for {proxy} →
+          </a>
+        )}
         <dl>
           <div>
             <dt>Stack</dt>
@@ -162,27 +183,15 @@ function Success({ installed, call, back }: { installed: Installed; call: Call; 
               </dd>
             </div>
           )}
-          {storageRoot(settings) && (
-            <div>
-              <dt>Data directory</dt>
+          {appStores(app).map(({ leaf, target }, i) => (
+            <div key={leaf}>
+              <dt>
+                {leaf} {volumes.length ? 'volume' : 'directory'}
+              </dt>
               <dd>
-                <code>{storageRoot(settings)}/data</code>
-              </dd>
-            </div>
-          )}
-          {storageRoot(settings) && app.name === 'MongoDB' && (
-            <div>
-              <dt>Config directory</dt>
-              <dd>
-                <code>{storageRoot(settings)}/config</code>
-              </dd>
-            </div>
-          )}
-          {volumes.map((name, i) => (
-            <div key={name}>
-              <dt>{i ? 'Config volume' : 'Data volume'}</dt>
-              <dd>
-                <code>{name}</code>
+                <code>
+                  {volumes[i] || storageRoot(settings) + '/' + leaf} → {target}
+                </code>
               </dd>
             </div>
           ))}
@@ -218,7 +227,22 @@ function EditorLink() {
 }
 
 type Choice = { app: BuiltIn; settings: QuickSettings }
-export default function QuickApps({ call, data, session, connected, refresh, editStack }: Props) {
+export default function QuickApps({
+  call,
+  data,
+  session,
+  connected,
+  refresh,
+  editStack,
+  context = '',
+}: Props) {
+  const [templatesVersion, reloadTemplates] = useState(0)
+  const scope = JSON.stringify(['app-store', session.user?.name, context])
+  const [likes, like] = usePreference<Likes>(scope + ':personal', {})
+  const [view, viewAs] = useState<'all' | 'favorites' | 'rated'>('all')
+  const [pro, tool] = useState<'group' | 'import'>()
+  const [external, showExternal] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [target, select] = useState<Installation & { id: string }>()
   const [removed, report] = useState('')
   const [search, filter] = useState('')
@@ -228,6 +252,9 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
   const [result, finish] = useState<Installed>()
   const [error, warn] = useState('')
   const [pending, setPending] = useState('')
+  const [checking, check] = useState(false)
+  const [proxy, route] = useState('')
+  const [portHint, suggest] = useState('')
   const working = useRef(false)
   const live = useRef(true)
   const latest = useRef({ call, data, connected, session, refresh })
@@ -242,32 +269,98 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
   const busy = !!stage
   const visible = quickApps.filter(
     (app) =>
+      (view === 'all' || (view === 'favorites' ? likes[app.name]?.favorite : likes[app.name]?.stars)) &&
       (category === 'All' || app.category === category) &&
-      [app.name, app.image, app.category, profiles[app.name].description]
+      [
+        app.name,
+        app.image,
+        app.category,
+        tr(app.category),
+        profiles[app.name].description,
+        tr(profiles[app.name].description),
+      ]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   )
+  if (view === 'rated') visible.sort((a, b) => (likes[b.name]?.stars || 0) - (likes[a.name]?.stars || 0))
   function reset(next?: Choice) {
+    route('')
     report('')
+    suggest('')
     setCustom(next)
     finish(undefined)
     setPending('')
     warn('')
     window.scrollTo(0, 0)
   }
+  const localProbe = context === 'default' && session.packaged
+  async function findPort() {
+    if (!custom || checking || working.current) return
+    check(true)
+    const previous = custom
+    let listeners: number[] = []
+    let checked = false
+    if (localProbe) {
+      try {
+        listeners = await call<number[]>('storage.appPorts')
+        checked = Array.isArray(listeners)
+      } catch {
+        /* Local helper unavailable. Use Docker bindings. */
+      }
+    }
+    check(false)
+    if (!live.current || latest.current.call !== call) return
+    const port = availablePort(
+      latest.current.data,
+      Number(previous.settings.port) + 1,
+      checked ? listeners : [],
+    )
+    if (!port) {
+      warn(tr('No available TCP port found.'))
+      return
+    }
+    setCustom((c) =>
+      c === previous ? { ...previous, settings: { ...previous.settings, port: String(port) } } : c,
+    )
+    suggest(
+      checked
+        ? 'Checked host TCP listeners and Docker bindings. Ports are not reserved.'
+        : 'Checked Docker bindings only. Other host programs may use this port.',
+    )
+  }
   async function install({ app, settings }: Choice) {
-    if (working.current || blocked) return
+    if (working.current || blocked || checking) return
     working.current = true
     // Both requests use the original host's call, even if this page closes
     // during preview. Only update the view that started the installation.
     const active = () => live.current && latest.current.call === call
     let saving = false
-    setStage('Checking ' + app.name + '…')
+    setStage(tr('Checking') + ' ' + app.name + '…')
     setPending('')
     warn('')
     window.scrollTo(0, 0)
     try {
+      if (localProbe) {
+        const reservations = await call<{ reserved: { port: number; proto: string }[] }>(
+          'control.status',
+          {},
+        ).catch(() => undefined)
+        const listeners = [
+          ...((await call<number[]>('storage.appPorts').catch(() => [])) || []),
+          ...(reservations?.reserved || []).filter((r) => r.proto === 'tcp').map((r) => r.port),
+        ]
+        if (Array.isArray(listeners) && listeners.includes(Number(settings.port))) {
+          const port = availablePort(data, Number(settings.port), listeners)
+          if (active() && port) setCustom({ app, settings: { ...settings, port: String(port) } })
+          throw Error(
+            'TCP port ' +
+              settings.port +
+              ' is already in use on the host or reserved in Network Center.' +
+              (port ? ' Review the suggested port before installing.' : ''),
+          )
+        }
+      }
       const installed = await installApp(call, app, settings, data, () => {
         if (!active()) return
         const now = latest.current
@@ -276,14 +369,14 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
           installIssue(app, settings, now.data, now.session.limits)
         if (failure) throw Error(failure)
         saving = true
-        setStage('Installing ' + app.name + '…')
+        setStage(tr('Installing') + ' ' + app.name + '…')
       })
       if (!active()) return
       finish(installed)
       setCustom(undefined)
     } catch (e) {
       if (!active()) return
-      warn(e instanceof Error ? e.message : 'Installation failed. Check Docker and try again.')
+      warn(e instanceof Error ? e.message : tr('Installation failed. Check Docker and try again.'))
       if (saving) {
         try {
           const state = await call<{ pending: boolean }>('deploy.readiness', { name: settings.name })
@@ -303,8 +396,8 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
       <button
         type={custom ? 'submit' : 'button'}
         className="primary"
-        aria-label={'Install ' + choice.app.name}
-        disabled={busy || !!blocked || !!issue}
+        aria-label={tr('Install') + ' ' + choice.app.name}
+        disabled={busy || checking || !!blocked || !!issue}
         onClick={custom ? undefined : () => install(choice)}
       >
         <Download />
@@ -315,7 +408,7 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
   const problem = custom ? installIssue(custom.app, custom.settings, data, session.limits) : ''
   const review = custom && needsReview(custom.app, custom.settings)
   function editor() {
-    if (!custom || problem || blocked || working.current) return
+    if (!custom || problem || blocked || checking || working.current) return
     try {
       const { name, yaml, env } = prepareInstall(custom.app, custom.settings, data).request
       editStack({ name, yaml, env })
@@ -323,17 +416,18 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
       warn((e as Error).message)
     }
   }
-  function change(key: keyof QuickSettings, value: string) {
+  function change(key: Exclude<keyof QuickSettings, 'database'>, value: string) {
     if (!custom) return
+    if (key === 'port') suggest('')
     setCustom({ ...custom, settings: { ...custom.settings, [key]: value } })
     warn('')
   }
-  function field(key: keyof QuickSettings, label: string, placeholder?: string) {
+  function field(key: Exclude<keyof QuickSettings, 'database'>, label: string, placeholder?: string) {
     const limit = key === 'cpus' || key === 'memory'
     if (!custom) return null
     return (
       <label>
-        {label}
+        {tr(label)}
         <input
           required={limit ? !!session.limits : key !== 'path'}
           placeholder={limit ? (session.limits ? 'Required' : 'Unlimited') : placeholder}
@@ -341,12 +435,58 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
           value={custom.settings[key]}
           step={key === 'cpus' ? 0.01 : undefined}
           autoComplete="off"
+          list={key === 'tag' ? 'qa-versions' : undefined}
+          disabled={key === 'port' && checking}
           maxLength={key === 'name' ? 63 : undefined}
           onChange={(event) => change(key, event.target.value)}
         />
       </label>
     )
   }
+  const stores = custom
+    ? appStores(custom.app).filter((m) => !custom.settings.database || m.service !== 'database')
+    : []
+  const companions = custom
+    ? Object.entries(companionImages(custom.app, custom.settings.tag)).filter(
+        ([key]) => !custom.settings.database || key !== 'database',
+      )
+    : []
+  if (pro) {
+    const Page = pro === 'group' ? Group : Import
+    return (
+      <Page
+        {...{ data, call, session, context, connected, refresh, editStack, scope }}
+        close={() => tool(undefined)}
+      />
+    )
+  }
+  if (external)
+    return (
+      <div className="quick-apps stack-page">
+        <button
+          className="link"
+          disabled={importing}
+          onClick={() => {
+            showExternal(false)
+            filter('')
+          }}
+        >
+          <ArrowLeft />
+          All apps
+        </button>
+        <SearchBox value={search} change={filter} placeholder="Search imported apps…" />
+        <section className="panel stack-section qa-import">
+          <TemplateCatalog
+            call={call}
+            busy={importing || !!blocked}
+            setBusy={setImporting}
+            gitOnly={session.gitOnly}
+            search={search.trim().toLowerCase()}
+            apply={(draft) => editStack({ ...draft, env: draft.env || '' })}
+          />
+        </section>
+      </div>
+    )
   if (target)
     return (
       <AppRemoval
@@ -369,10 +509,16 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
           </div>
         </section>
       ) : result ? (
-        <Success installed={result} call={call} back={() => reset()} />
+        <Success
+          proxy={result.settings.address === '127.0.0.1' ? proxy : ''}
+          context={context}
+          installed={result}
+          call={call}
+          back={() => reset()}
+        />
       ) : (
         <>
-          {blocked && <div className="notice">{blocked}</div>}
+          {blocked && <div className="notice">{tr(blocked)}</div>}
           {error && (
             <div className="error" role="alert">
               {error}
@@ -399,9 +545,31 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                 }}
               >
                 <AppTitle app={custom.app} tag={custom.settings.tag} />
+                <Guided key={custom.app.name} app={custom.app} settings={custom.settings} data={data} />
                 <div className="form-grid">
                   {field('name', 'Stack name')}
-                  {field('tag', 'Image tag')}
+                  <div className="qa-image-tag">
+                    {' '}
+                    {field('tag', 'Image tag')}
+                    <datalist id="qa-versions">
+                      {versionChoices(custom.app, data).map((tag) => (
+                        <option key={tag} value={tag} />
+                      ))}
+                    </datalist>
+                    <div className="qa-tags">
+                      {versionChoices(custom.app, data).map((tag, i) => (
+                        <button
+                          type="button"
+                          key={tag}
+                          aria-pressed={custom.settings.tag === tag}
+                          onClick={() => change('tag', tag)}
+                        >
+                          {tag}
+                          {i === 0 ? ' · default' : ''}
+                        </button>
+                      ))}
+                    </div>
+                  </div>{' '}
                   <label>
                     Bind address
                     <select
@@ -412,8 +580,81 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                       <option value="0.0.0.0">All IPv4 interfaces · 0.0.0.0</option>
                     </select>
                   </label>
-                  {field('port', 'Host port')}
+                  <div className="qa-fields">
+                    {field('port', 'Host port')}
+                    <button type="button" disabled={checking || !!blocked} onClick={findPort}>
+                      {checking ? 'Checking…' : 'Find port'}
+                    </button>
+                  </div>
                 </div>
+                {portHint && <small role="status">{tr(portHint)}</small>}
+                <a
+                  className="action-link qa-notes-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={releaseLink(custom.app.name)}
+                >
+                  Upstream changelog <ArrowUpRight />
+                </a>
+                {sharedApps.includes(custom.app.name) && (
+                  <DatabaseChoice
+                    app={custom.app}
+                    data={data}
+                    value={custom.settings.database}
+                    change={(database) =>
+                      setCustom({ ...custom, settings: { ...custom.settings, database } })
+                    }
+                  />
+                )}
+                {context === 'default' && session.user?.admin && !blocked && custom.settings.database && (
+                  <DbSetup
+                    key={JSON.stringify([
+                      custom.app.name,
+                      custom.settings.name,
+                      custom.settings.database.target,
+                    ])}
+                    call={call}
+                    data={data}
+                    settings={custom.settings}
+                    passwordControl={<Password value={custom.settings.database.password} />}
+                    app={custom.app}
+                    change={(database) =>
+                      setCustom((prev) =>
+                        prev?.settings.database?.target === database.target &&
+                        prev.settings.name === custom.settings.name
+                          ? { ...prev, settings: { ...prev.settings, database } }
+                          : prev,
+                      )
+                    }
+                  />
+                )}
+                {companions.length > 0 && (
+                  <section className="qa-section">
+                    <h3>Included services</h3>
+                    {companions.map(([key, image]) => (
+                      <code key={key}>{image}</code>
+                    ))}
+                    <p>
+                      Only the main service exposes a port. Runtime limits apply to each service individually.
+                    </p>
+                  </section>
+                )}
+                {localProbe && profiles[custom.app.name].web && custom.settings.address === '127.0.0.1' && (
+                  <label>
+                    HTTPS route (optional)
+                    <input
+                      maxLength={63}
+                      placeholder="photos or photos.example.test"
+                      value={proxy}
+                      onChange={(e) => route(e.target.value.trim().toLowerCase())}
+                    />
+                    <small>
+                      Review the exact target and login after setup. Sharing stays off until you save the
+                      route.
+                    </small>
+                  </label>
+                )}
+                {!custom.settings.database && <p>{tr(profiles[custom.app.name].hint)}</p>}
                 {custom.settings.address === '0.0.0.0' && (
                   <p className="notice">
                     Other computers may reach this app. Restrict access before deployment, especially for
@@ -446,41 +687,51 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                 </section>
                 <section className="qa-section">
                   <h3>Storage &amp; environment</h3>
-                  <label>
-                    Storage
-                    <select
-                      value={custom.settings.storage}
-                      onChange={(e) => change('storage', e.target.value)}
-                    >
-                      <option value="folder">Zentauri app directory</option>
-                      <option value="custom">Custom host directory</option>
-                      <option value="volume">Docker volume</option>
-                    </select>
-                  </label>
-                  {custom.settings.storage === 'custom' && field('path', 'Host directory', '/srv/my-app')}
-                  {custom.settings.storage === 'volume' ? (
-                    <p>
-                      Docker will create{' '}
-                      {custom.app.name === 'MongoDB'
-                        ? 'dedicated data and configuration volumes.'
-                        : 'a dedicated volume.'}
-                    </p>
+                  {!stores.length ? (
+                    <p>This app has no persistent storage. Export any work you want to keep.</p>
                   ) : (
                     <>
-                      <div className="qa-access">
-                        <code>
-                          {storageRoot(custom.settings) || '…'}/data → {custom.app.path}
-                          {custom.app.name === 'Nginx' ? ' (read-only)' : ''}
-                        </code>
-                        {custom.app.name === 'MongoDB' && (
-                          <code>{storageRoot(custom.settings) || '…'}/config → /data/configdb</code>
-                        )}
-                      </div>
-                      <p>
-                        {custom.settings.storage === 'custom'
-                          ? 'Create the listed subdirectories on the Docker host before deploying. Back up any existing data.'
-                          : 'Zentauri creates these folders on first deployment and keeps them when you remove the stack.'}
-                      </p>
+                      <label>
+                        Storage
+                        <select
+                          value={custom.settings.storage}
+                          onChange={(e) => change('storage', e.target.value)}
+                        >
+                          <option value="folder">Zentauri app directory</option>
+                          <option value="custom">Custom host directory</option>
+                          <option value="volume">Docker volume</option>
+                        </select>
+                      </label>
+                      {custom.settings.storage === 'custom' && (
+                        <>
+                          {field('path', 'Host directory', '/srv/my-app')}
+                          {context === 'default' && (
+                            <StoragePlaces
+                              name={custom.settings.name}
+                              onPick={(path) => change('path', path)}
+                            />
+                          )}
+                        </>
+                      )}
+                      {custom.settings.storage === 'volume' ? (
+                        <p>Dedicated volumes for {stores.map((m) => m.leaf).join(', ')}.</p>
+                      ) : (
+                        <>
+                          <div className="qa-access">
+                            {stores.map(({ leaf, target, readOnly }) => (
+                              <code key={leaf}>
+                                {storageRoot(custom.settings) || '…'}/{leaf} → {target}
+                                {readOnly ? ' (read-only)' : ''}
+                              </code>
+                            ))}
+                          </div>
+                          <p>
+                            {custom.settings.storage === 'custom'
+                              ? 'Create the listed subdirectories on the Docker host before deploying. Back up any existing data.'
+                              : 'Zentauri creates these folders on first deployment and keeps them when you remove the stack.'}
+                          </p>
+                        </>
+                      )}
                     </>
                   )}
                   <label>
@@ -504,16 +755,18 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                   <code>
                     {custom.settings.address}:{custom.settings.port} → {custom.app.target}/tcp
                   </code>
-                  {profiles[custom.app.name].account && (
-                    <p>
-                      Zentauri generates a password for <strong>{profiles[custom.app.name].account}</strong>{' '}
-                      and saves it in the stack’s .env file.
-                    </p>
-                  )}
+                  {profiles[custom.app.name].account &&
+                    !(custom.settings.database && ['Nextcloud', 'WordPress'].includes(custom.app.name)) && (
+                      <p>
+                        Zentauri generates a password for <strong>{profiles[custom.app.name].account}</strong>{' '}
+                        and saves it in the stack’s .env file.
+                      </p>
+                    )}
                   {custom.app.name === 'Uptime Kuma' && (
                     <p>Create your administrator account on first launch.</p>
                   )}
                 </div>
+                <SaveRecipe choice={custom} call={call} data={data} blocked={blocked || problem} />
                 {problem && (
                   <div role="alert" className="error">
                     {problem}
@@ -524,7 +777,7 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                   <button
                     type="button"
                     className={review ? 'primary' : 'action-link'}
-                    disabled={!!blocked || !!problem || busy}
+                    disabled={!!blocked || !!problem || busy || checking}
                     onClick={editor}
                   >
                     <SquareCode /> Stack editor
@@ -541,37 +794,76 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                 </div>
               )}
               <InstalledApps
-                {...{ call, data, blocked }}
+                {...{ call, data, blocked, context }}
+                saved={() => reloadTemplates((n) => n + 1)}
                 select={(t) => {
                   select(t)
                   window.scrollTo(0, 0)
                 }}
               />
+              <AppTemplates
+                key={templatesVersion}
+                {...{ call, data, blocked, editStack }}
+                limits={session.limits}
+                open={reset}
+              />
               <div className="qa-intro">
                 <div>
-                  <h2>One-click install</h2>
+                  <h2>
+                    One-click install <small>{quickApps.length} apps</small>
+                  </h2>
                   <p>
                     New stacks use /srv/zentauri/apps by default. Ports stay local unless you change the
                     binding.
                   </p>
                 </div>
-                <EditorLink />
+                <div className="qa-shortcuts">
+                  <button
+                    disabled={!!blocked}
+                    onClick={() => {
+                      showExternal(true)
+                      filter('')
+                    }}
+                  >
+                    External catalog
+                  </button>
+                  <button type="button" onClick={() => tool('group')}>
+                    App groups
+                  </button>
+                  <button type="button" disabled={!!blocked} onClick={() => tool('import')}>
+                    Import configuration
+                  </button>
+                  <EditorLink />
+                </div>
               </div>
               <div className="qa-toolbar">
                 <div>
                   {categories.map((c) => (
                     <button type="button" key={c} aria-pressed={category === c} onClick={() => choose(c)}>
-                      {c}
+                      {tr(c)}
                     </button>
                   ))}
                 </div>
-                <SearchBox value={search} change={filter} placeholder="Search apps…" />
+                <div className="qa-shortcuts">
+                  <select
+                    className="qa-sort"
+                    aria-label="Personal filters"
+                    value={view}
+                    onChange={(e) => viewAs(e.target.value as typeof view)}
+                  >
+                    <option value="all">All apps</option>
+                    <option value="favorites">Favorites</option>
+                    <option value="rated">My ratings</option>
+                  </select>
+                  <SearchBox value={search} change={filter} placeholder="Search apps…" />
+                </div>
               </div>
               {!visible.length && (
                 <div className="panel qa-empty">
                   <p>No matching apps.</p>
                   <button
                     onClick={() => {
+                      viewAs('all')
                       choose('All')
                       filter('')
                     }}
@@ -587,10 +879,16 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                   const profile = profiles[app.name]
                   return (
                     <article className="panel qa-card" data-app={appSlug(app)} key={app.name}>
-                      <AppTitle app={app} />
-                      <p>{profile.description}</p>
+                      <div className="qa-card-head">
+                        <AppTitle app={app} />
+                        <AppScore app={app.name} likes={likes} save={like} />
+                      </div>
+                      <p>{tr(profile.description)}</p>
                       <div className="qa-meta">
                         <code>127.0.0.1:{settings.port}</code>
+                        {Object.keys(companionImages(app, settings.tag)).length > 0 && (
+                          <span>{1 + Object.keys(companionImages(app, settings.tag)).length} services</span>
+                        )}
                         {profile.account && (
                           <span>
                             <KeyRound />
@@ -603,7 +901,7 @@ export default function QuickApps({ call, data, session, connected, refresh, edi
                       <div className="qa-actions">
                         <button
                           type="button"
-                          aria-label={'Customize ' + app.name}
+                          aria-label={tr('Customize') + ' ' + app.name}
                           onClick={() => reset({ app, settings })}
                         >
                           <SlidersHorizontal />

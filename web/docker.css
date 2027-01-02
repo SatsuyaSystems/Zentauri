@@ -244,9 +244,23 @@
 .version-report {
   padding: 18px;
 }
-.version-report p {
+.version-caption,
+.version-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.version-caption {
   color: var(--muted);
+  justify-content: space-between;
   margin: 14px 0;
+}
+.version-actions {
+  justify-content: flex-end;
+}
+.version-report .action-link {
+  padding-inline: 0;
 }
 .activity-period {
   display: block;

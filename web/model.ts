@@ -1,3 +1,4 @@
+import { troubleshoot } from './everyday.ts'
 export type Role = 'admin' | 'operator' | 'viewer' | 'helpdesk'
 export type Grants = Record<string, Role>
 export type ResourceLevel = 'view' | 'operate' | 'owner'
@@ -363,6 +364,15 @@ export const actions: Record<string, string> = {
   'auth.sso': 'Single sign-on',
   'auth.login': 'Sign in',
   'auth.logout': 'Sign out',
+  'auth.passkey': 'Passkey sign in',
+  'device.finishRegister': 'Register passkey',
+  'device.remove': 'Remove passkey',
+  'device.revoke': 'Revoke session',
+  'device.secretSave': 'Store shared secret',
+  'device.secretRead': 'Reveal shared secret',
+  'device.secretRemove': 'Remove shared secret',
+  'tools.files': 'Access managed files',
+  'tools.doctor': 'Check container health',
   'auth.setup': 'Administrator setup',
 }
 export async function api<T>(path: string, body?: Args): Promise<T> {
@@ -386,6 +396,11 @@ export async function api<T>(path: string, body?: Args): Promise<T> {
     error.name = 'AccessError'
     throw error
   }
-  if (!response.ok || result.error) throw new Error(result.error || response.statusText)
+  if (!response.ok || result.error)
+    throw new Error(
+      path === 'action'
+        ? troubleshoot(String(result.error || response.statusText))
+        : result.error || response.statusText,
+    )
   return result
 }

@@ -14,6 +14,12 @@ The archive contains accounts, password hashes, teams, environment groups, roles
 
 Back up the service configuration, proxy and SSO secrets, external Docker contexts and credentials, SSH material and credential helpers separately. Save the Zentauri version and deployment settings alongside each snapshot. Use application-consistent backups for managed databases, Docker volumes and bind mounts. This tool neither snapshots the Docker engine nor rolls back running workloads.
 
+## Accounts and editor history
+
+Backups of the controller can contain passkey registrations, sharing rules, encrypted shared secrets and account password hashes. Keep the installation key in a separate protected location. A restore can bring back older users and keys. Check them before opening access to other devices. The controller reads the data format marker before first setup and refuses an unknown format. Retain the pre-upgrade backup if a downgrade becomes necessary.
+
+The small-file editor's version history and trash are separate working data. Back up application files and game worlds independently. An editor revision cannot replace database dumps or a consistent application backup.
+
 ## Home network identity
 
 The Linux Compose companion keeps the [home HTTPS](https.md#home-network-access) settings in `control/settings.json` and the certificate authority (CA) and server certificate with their keys in `identity/` under `ZENTAURI_HOME_DIR`. Both directories are private. The default parent is `/srv/zentauri/network`. The CA private key is separate from the controller's `installation.key`. Backup Center, S3 configuration backups and `scripts/backup.py` all exclude this companion directory. Exclude the transient `control/control.sock` from copies. Keep both PEM bundles private.
@@ -39,7 +45,7 @@ New app folders under `/srv/zentauri/apps/` and the private `network/` directory
 
 ## Game worlds
 
-The default host path is `/srv/zentauri/games/<stack>`. Inside the Zentauri service this is `/data/games/<stack>`. Online configuration snapshots and offline manager backups include `game-schedules.json` when present. Both skip the live `games/` directory and the separate `game-archives/` directory. A saved Compose definition records the mount and settings, so a redeploy with missing data can start an empty world.
+The default host path is `/srv/zentauri/games/<stack>`. Inside the Zentauri service this is `/data/games/<stack>`. Online configuration snapshots and offline manager backups include `game-schedules.json` and `game-maintenance.json` when present. Both skip the live `games/` directory and the separate `game-archives/` directory. A saved Compose definition records the mount and settings, so a redeploy with missing data can start an empty world.
 
 ### Create and verify a game backup
 

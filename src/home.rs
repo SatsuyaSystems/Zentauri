@@ -60,9 +60,7 @@ fn request(op: &str, args: &Value) -> Result<Vec<u8>, String> {
     let fields = args.as_object().ok_or(INVALID)?;
     match op {
         "home.status" | "home.scan" if fields.is_empty() => (),
-        "home.renew" if fields.len() == 1 && args["revision"].as_str().is_some_and(identifier) => {
-            ()
-        }
+        "home.renew" if fields.len() == 1 && args["revision"].as_str().is_some_and(identifier) => {}
         "home.save" => {
             let settings: Settings = serde_json::from_value(args.clone()).map_err(|_| INVALID)?;
             if !identifier(&settings.revision)

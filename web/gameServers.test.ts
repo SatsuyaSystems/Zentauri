@@ -32,6 +32,7 @@ const external = {
 test('each game defaults to a dedicated host directory and local game ports', () => {
   for (const game of gameKeys) {
     const d = defaults(game, blank)
+    if (game === 'dst') d.adminPassword = 'pds-g^test-fixture-not-a-real-token='
     const request = gameRequest(d, blank, key)
     assert.equal(request.createOnly, true)
     assert.equal(request.gameFolder, '/srv/zentauri/games/' + d.name)
@@ -39,7 +40,7 @@ test('each game defaults to a dedicated host directory and local game ports', ()
     assert.match(request.yaml, /type: bind/)
     assert.match(request.yaml, /create_host_path: true/)
     assert.ok(summary(d).mapped.every((p) => p.startsWith('127.0.0.1:')))
-    const restricted = gameRequest(defaults(game, blank, true), blank, newWorld())
+    const restricted = gameRequest({ ...d, storage: 'volume' }, blank, newWorld())
     assert.equal(restricted.gameFolder, undefined)
     assert.doesNotMatch(restricted.yaml, /type: bind|\/srv\/zentauri/)
     assert.match(restricted.yaml, /world_[0-9a-f]{12}:\s*\{\}/)
@@ -128,6 +129,7 @@ test('Factorio has private listing, persistent saves, and no published RCON port
 test('all supported images work with external containers and only Minecraft requests an EULA', () => {
   for (const game of gameKeys) {
     const d = defaults(game, blank)
+    if (game === 'dst') d.adminPassword = 'pds-g^test-fixture-not-a-real-token='
     const { yaml } = gameRequest(d, blank, key)
     assert.equal(identify({ ...external, image: summary(d).image }), game)
     assert.equal(identify({ ...external, image: 'untrusted.invalid/' + games[game].image }), undefined)

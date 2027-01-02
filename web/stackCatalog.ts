@@ -1,3 +1,43 @@
+import extraRecipes from '../src/storage/app_recipes.json' with { type: 'json' }
+type ExtraRecipe = {
+  name: string
+  category: string
+  image: string
+  summary: string
+  port: number
+  target: number
+  paths: string[]
+  project: string
+  account?: string
+  secret?: string
+  hint?: string
+  environment?: Record<string, string>
+  web?: boolean
+  memory?: number
+  readOnly?: string[]
+  command?: string[]
+  hostname?: string
+  changelog?: string
+}
+export const recipes = extraRecipes as ExtraRecipe[]
+export const extendedRecipe = (name: string) => recipes.find((a) => a.name === name)
+type ExtraApp = Pick<ExtraRecipe, 'name' | 'image' | 'port' | 'target' | 'category' | 'summary'> & {
+  path: string
+  service: 'app'
+}
+const moreApps = recipes.map((item): ExtraApp | (ExtraApp & { secret: string }) => {
+  const app: ExtraApp = {
+    name: item.name,
+    image: item.image,
+    port: item.port,
+    target: item.target,
+    category: item.category,
+    summary: item.summary,
+    service: 'app',
+    path: item.paths[0] || '',
+  }
+  return item.secret ? { ...app, secret: item.secret } : app
+})
 const apps = [
   {
     name: 'Nginx',
@@ -93,10 +133,115 @@ const apps = [
     path: '/app/data',
     summary: 'Service monitoring · finish account setup at first launch',
   },
+  {
+    name: 'Jellyfin',
+    category: 'Media',
+    service: 'jellyfin',
+    image: 'jellyfin/jellyfin:latest',
+    port: 8096,
+    target: 8096,
+    path: '/config',
+    summary: 'Media streaming · separate configuration, cache and read-only media library',
+  },
+  {
+    name: 'Immich',
+    category: 'Media',
+    service: 'immich-server',
+    image: 'ghcr.io/immich-app/immich-server:v4.0.1',
+    port: 2283,
+    target: 2283,
+    path: '/data',
+    summary: 'Photo and video library · machine learning, PostgreSQL and Valkey',
+    secret: 'DB_PASSWORD',
+  },
+  {
+    name: 'Nextcloud',
+    category: 'Files',
+    service: 'app',
+    image: 'nextcloud:apache',
+    port: 8080,
+    target: 80,
+    path: '/var/www/html',
+    summary: 'File sync and collaboration · MariaDB and Redis',
+    secret: 'MYSQL_PASSWORD',
+  },
+  {
+    name: 'Vaultwarden',
+    category: 'Security',
+    service: 'vault',
+    image: 'vaultwarden/server:latest',
+    port: 8081,
+    target: 80,
+    path: '/data',
+    summary: 'Password vault · use localhost or a trusted HTTPS proxy',
+  },
+  {
+    name: 'Home Assistant',
+    category: 'Home',
+    service: 'homeassistant',
+    image: 'ghcr.io/home-assistant/home-assistant:stable',
+    port: 8123,
+    target: 8123,
+    path: '/config',
+    summary: 'Home automation · bridge networking with manual device setup',
+  },
+  ...moreApps,
 ] as const
 export const appDirectory = (name: string) => '/srv/zentauri/apps/' + name
 export const catalog = apps
 export type BuiltIn = (typeof apps)[number]
+
+export function appStores(app: BuiltIn) {
+  const recipe = extendedRecipe(app.name)
+  if (recipe) {
+    const paths = recipe.paths.map((target, i) => ({
+      service: app.service as string,
+      leaf: ['data', 'config', 'media', 'cache'][i],
+      target,
+      readOnly: recipe.readOnly?.includes(target) ?? false,
+    }))
+    if (app.name === 'WordPress')
+      paths.push({ service: 'database', leaf: 'database', target: '/var/lib/mysql', readOnly: false })
+    return paths
+  }
+  const stores = [
+    {
+      service: app.service as string,
+      leaf: 'data',
+      target: app.path as string,
+      readOnly: app.name === 'Nginx',
+    },
+  ]
+  function add(service: string, leaf: string, target: string, readOnly = false) {
+    stores.push({ service, leaf, target, readOnly })
+  }
+  if (app.name === 'MongoDB') add(app.service, 'config', '/data/configdb')
+  if (app.name === 'Jellyfin') {
+    add(app.service, 'cache', '/cache')
+    add(app.service, 'media', '/media', true)
+  }
+  if (app.name === 'Nextcloud' || app.name === 'Immich') {
+    add('database', 'database', app.name === 'Immich' ? '/var/lib/postgresql' : '/var/lib/mysql')
+    add('redis', 'queue', '/data')
+  }
+  if (app.name === 'Immich') {
+    add(app.service, 'cache', '/cache')
+    add('immich-machine-learning', 'models', '/cache')
+  }
+  return stores
+}
+
+export function companionImages(app: BuiltIn, tag: string): Record<string, string> {
+  if (app.name === 'Immich')
+    return {
+      'immich-machine-learning': 'ghcr.io/immich-app/immich-machine-learning:' + tag,
+      database: 'ghcr.io/immich-app/postgres:19-vectorchord1.5.0',
+      redis: 'valkey/valkey:9',
+    }
+  if (app.name === 'WordPress') return { database: 'mariadb:11.4' }
+  if (app.name === 'Nextcloud') return { database: 'mariadb:11.4', redis: 'redis:7-alpine' }
+  return {}
+}
 
 /** Keep values out of the generated YAML and shared template. Use literal .env values. */
 export function generateTemplate(
@@ -143,28 +288,29 @@ export function generateTemplate(
   if (install && (!!path !== !!install.bind || !/^[a-f0-9]{16}$/.test(install.volumeId)))
     throw new Error('Select a new Docker volume or an existing host directory.')
   const web = app.name === 'Nginx'
-  const data = install ? 'data_' + install.volumeId : 'data'
-  const config = install && app.name === 'MongoDB' ? 'config_' + install.volumeId : ''
-  const mount: {
-    type: string
-    source: string
-    target: string
-    read_only?: boolean
-    bind?: { create_host_path: boolean }
-  } = path
-    ? { type: 'bind', source: path, target: app.path, read_only: web, bind: { create_host_path: false } }
-    : { type: 'volume', source: data, target: app.path, ...(web ? { read_only: true } : {}) }
-  const mounts = web && !path && !install ? [] : [mount]
-  if (app.name === 'MongoDB' && path && path.endsWith('/data')) {
-    mounts.push({
-      type: 'bind',
-      source: path.slice(0, -4) + 'config',
-      target: '/data/configdb',
-      bind: { create_host_path: false },
-    })
-  } else if (config) mounts.push({ type: 'volume', source: config, target: '/data/configdb' })
+  const stores = appStores(app).filter(({ leaf }) => {
+    if (web && !path && !install) return false
+    return !(app.name === 'MongoDB' && leaf === 'config' && !install && !path.endsWith('/data'))
+  })
+  const volumeName = (leaf: string) => (install ? leaf + '_' + install.volumeId : leaf)
+  const mounts = (service: string) =>
+    stores
+      .filter((m) => m.service === service)
+      .map(({ leaf, target, readOnly }) => {
+        if (!path)
+          return {
+            type: 'volume',
+            source: volumeName(leaf),
+            target,
+            ...(readOnly ? { read_only: true } : {}),
+          }
+        const source =
+          leaf === 'data' ? path : path.endsWith('/data') ? path.slice(0, -4) + leaf : path + '-' + leaf
+        return { type: 'bind', source, target, read_only: readOnly, bind: { create_host_path: false } }
+      })
   const cache = app.name === 'Redis' || app.name === 'Valkey' ? app.name.toLowerCase() : ''
-  let command: string[] | undefined
+  const extra = extendedRecipe(app.name)
+  let command: string[] | undefined = extra?.command
   if (cache) {
     const server = cache + '-server'
     if (install) {
@@ -184,26 +330,124 @@ export function generateTemplate(
     } else command = [server, '--appendonly', 'yes']
   }
   const environment = Object.fromEntries([...names].map((key) => [key, '${' + key + '?required}']))
+  for (const [key, val] of Object.entries(extra?.environment || {}))
+    if (!names.has(key)) environment[key] = val
   if (app.name === 'MongoDB' && !names.has('MONGO_INITDB_ROOT_USERNAME'))
     environment.MONGO_INITDB_ROOT_USERNAME = 'root'
-  const service = {
-    image: tag ? app.image.split(':')[0] + ':' + tag : app.image,
+  const runtime = {
     restart,
-    ports: [address + ':' + port + ':' + app.target],
-    ...(mounts.length ? { volumes: mounts } : {}),
-    ...(command ? { command } : {}),
     ...(cpus !== undefined ? { cpus: String(cpus) } : {}),
     ...(memory !== undefined ? { mem_limit: memory + 'm' } : {}),
-    ...(names.size ? { environment } : {}),
+  }
+  const health = (test: string[]) => ({
+    test,
+    interval: '10s',
+    timeout: '5s',
+    retries: 12,
+    start_period: '30s',
+  })
+  const deps = companionImages(app, tag || app.image.split(':')[1])
+  const companions: Record<string, object> = {}
+  if (app.name === 'Nextcloud' || app.name === 'Immich') {
+    const pictures = app.name === 'Immich'
+    const db = pictures
+      ? {
+          environment: {
+            POSTGRES_USER: 'postgres',
+            POSTGRES_PASSWORD: environment.DB_PASSWORD,
+            POSTGRES_DB: 'immich',
+            POSTGRES_INITDB_ARGS: '--data-checksums',
+          },
+          shm_size: '128mb',
+          healthcheck: health(['CMD', 'pg_isready', '-U', 'postgres', '-d', 'immich']),
+        }
+      : {
+          environment: {
+            MARIADB_DATABASE: 'nextcloud',
+            MARIADB_USER: 'nextcloud',
+            MARIADB_PASSWORD: environment.MYSQL_PASSWORD,
+            ...(install
+              ? { MARIADB_ROOT_PASSWORD: '${MARIADB_ROOT_PASSWORD:?required}' }
+              : { MARIADB_RANDOM_ROOT_PASSWORD: '1' }),
+          },
+          command: ['--transaction-isolation=READ-COMMITTED'],
+          healthcheck: health(['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']),
+        }
+    Object.assign(
+      environment,
+      pictures
+        ? {
+            DB_HOSTNAME: 'database',
+            DB_USERNAME: 'postgres',
+            DB_DATABASE_NAME: 'immich',
+            REDIS_HOSTNAME: 'redis',
+          }
+        : {
+            MYSQL_HOST: 'database',
+            MYSQL_DATABASE: 'nextcloud',
+            MYSQL_USER: 'nextcloud',
+            REDIS_HOST: 'redis',
+          },
+    )
+    companions.database = { image: deps.database, ...runtime, volumes: mounts('database'), ...db }
+    companions.redis = {
+      image: deps.redis,
+      ...runtime,
+      volumes: mounts('redis'),
+      healthcheck: health(['CMD', pictures ? 'valkey-cli' : 'redis-cli', 'ping']),
+    }
+    if (pictures) {
+      const ml = 'immich-machine-learning'
+      companions[ml] = { image: deps[ml], ...runtime, volumes: mounts(ml) }
+    }
+  }
+  if (app.name === 'WordPress') {
+    Object.assign(environment, {
+      WORDPRESS_DB_HOST: 'database',
+      WORDPRESS_DB_USER: 'wordpress',
+      WORDPRESS_DB_NAME: 'wordpress',
+    })
+    companions.database = {
+      image: deps.database,
+      ...runtime,
+      volumes: mounts('database'),
+      environment: {
+        MARIADB_DATABASE: 'wordpress',
+        MARIADB_USER: 'wordpress',
+        MARIADB_PASSWORD: environment.WORDPRESS_DB_PASSWORD,
+        ...(install
+          ? { MARIADB_ROOT_PASSWORD: '${MARIADB_ROOT_PASSWORD:?required}' }
+          : { MARIADB_RANDOM_ROOT_PASSWORD: '1' }),
+      },
+      healthcheck: health(['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']),
+    }
+  }
+  const mainMounts = mounts(app.service)
+  const service = {
+    image: tag ? app.image.split(':')[0] + ':' + tag : app.image,
+    ...runtime,
+    ports: [address + ':' + port + ':' + app.target],
+    ...(mainMounts.length ? { volumes: mainMounts } : {}),
+    ...(command ? { command } : {}),
+    ...(Object.keys(environment).length ? { environment } : {}),
+    ...(extra?.hostname ? { hostname: extra.hostname } : {}),
+    ...(Object.keys(companions).length
+      ? {
+          depends_on: {
+            database: { condition: 'service_healthy' },
+            ...(companions.redis ? { redis: { condition: 'service_healthy' } } : {}),
+          },
+        }
+      : {}),
   }
   return {
-    name: app.name.toLowerCase().replaceAll(' ', '-'),
+    name: app.name.toLowerCase().replace(/[ .]/g, '-'),
     yaml: JSON.stringify(
       {
         ...(install ? { 'x-zentauri-app': app.name } : {}),
-        services: { [app.service]: service },
-        ...(mounts.some((m) => m.type === 'volume')
-          ? { volumes: { ...(!path ? { [data]: {} } : {}), ...(config ? { [config]: {} } : {}) } }
+        services: { [app.service]: service, ...companions },
+        ...(!path && stores.length
+          ? { volumes: Object.fromEntries(stores.map((m) => [volumeName(m.leaf), {}])) }
           : {}),
       },
       null,

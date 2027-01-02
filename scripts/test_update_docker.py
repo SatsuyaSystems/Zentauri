@@ -1,4 +1,4 @@
-"""Opt-in local Docker integration test. Requires cached 1.6.2 and 1.7.0 images."""
+"""Opt-in local Docker integration test. Requires cached 5.0.0 and 6.0.0 images."""
 import http.cookiejar
 import json
 import os
@@ -11,8 +11,8 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = "1.6.2"
-NEW = "1.7.0"
+OLD = "5.0.0"
+NEW = "6.0.0"
 
 
 def docker(*args, **kw):

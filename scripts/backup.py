@@ -17,8 +17,8 @@ import zlib
 ROOT = "zentauri-v1"
 # Reserved at the archive root on both create and restore. Game servers can
 # write arbitrary files inside their mounts, which have a separate lifecycle.
-SEPARATE_DATA = {"controller-updates", "agent", "recovery-points", "games", "game-archives", "apps", "network"}
-SKIP = {"access.lock", "setup-token", "installation.key", *SEPARATE_DATA}
+SEPARATE_DATA = {"controller-updates", "agent", "recovery-points", "games", "game-archives", "apps", "migrations", "file-history", "network"}
+SKIP = {"infra6-trial.json", "host-command.json", "host-result.json", "release-seen.json", "host-metrics.json", "resilience.sqlite3", "resilience.sqlite3-shm", "resilience.sqlite3-wal", "resilience.sqlite3-journal", "access.lock", "setup-token", "installation.key", *SEPARATE_DATA}
 MAX_FILES = 100_000
 MAX_BYTES = 16 * 1024**3
 MAX_PATH = 4096

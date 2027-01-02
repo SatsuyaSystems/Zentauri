@@ -40,12 +40,15 @@ fn tags(model: &Value) -> Result<BTreeSet<String>> {
     Ok(output)
 }
 
-async fn changed(context: &str, tags: BTreeSet<String>) -> Result<bool> {
+async fn changed(root: &std::path::Path, context: &str, tags: BTreeSet<String>) -> Result<bool> {
     let mut any = false;
     for tag in tags {
         let result = crate::engine::check_image(context, &tag)
             .await
             .map_err(|_| UNAVAILABLE)?;
+        if context == "default" && result["update"] == true {
+            crate::infra6::gate(root, &tag, result["remote"].as_str().unwrap_or_default())?;
+        }
         any |= result["update"].as_bool().ok_or(UNAVAILABLE)?;
     }
     Ok(any)
@@ -85,12 +88,16 @@ impl Deploy {
         let ids = json!(members.iter().map(|m| &m.id).collect::<Vec<_>>());
         external::verify(&self.root, &p, &r, &ids, &self.policy).await?;
         let refs = p.poll_tags(&self.root, &r).await?;
+        let root = self.root.parent().ok_or(STORAGE)?;
+        if p.context == "default" && r.settings.force && crate::infra6::release_active(root)? {
+            return Err("Update lab requires registry checks. Disable forced polls.".into());
+        }
         if !r.settings.force {
             let config = crate::access::registry_config(
                 self.root.parent().ok_or(STORAGE)?,
                 &r.settings.registry_account,
             )?;
-            let scan = changed(&p.context, refs);
+            let scan = changed(root, &p.context, refs);
             let fresh = async {
                 if let Some(config) = config {
                     crate::access::accounts::CONFIG.scope(config, scan).await

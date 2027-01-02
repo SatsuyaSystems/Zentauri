@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { reference } from './imageReferences'
+import { imageChange, reference } from './imageReferences'
 import { ago, now, type Container, type Snapshot } from './model'
 
 type Mark = { text: string; kind: string; note: string }
@@ -14,19 +14,14 @@ export function versions(data: Snapshot) {
         local = tags.get(name)
       const note = check ? 'Last registry check ' + ago(check.time) : 'No registry check saved'
       const mark: Mark =
-        local && c.imageId && c.imageId !== local
-          ? {
-              text: 'Recreate required',
-              kind: 'warn',
-              note: 'The running configuration uses an older local image ID',
-            }
-          : !local || !check || check.error || !c.imageId
-            ? { text: check?.error ? 'Check failed' : 'Unknown', kind: '', note: check?.error || note }
-            : now() - check.time > 86400
-              ? { text: 'Check expired', kind: '', note }
-              : check.update
-                ? { text: 'Update available', kind: 'info', note }
-                : { text: 'Checked current', kind: 'good', note }
+        imageChange(c, local) ??
+        (!local || !check || check.error || !c.imageId
+          ? { text: check?.error ? 'Check failed' : 'Unknown', kind: '', note: check?.error || note }
+          : now() - check.time > 86400
+            ? { text: 'Check expired', kind: '', note }
+            : check.update
+              ? { text: 'Update available', kind: 'info', note }
+              : { text: 'Checked current', kind: 'good', note })
       return [c.id, mark]
     }),
   )
@@ -50,6 +45,7 @@ export function VersionBadge({ containers }: { containers: Container[] }) {
   const priority = [
     'Recreate required',
     'Update available',
+    'Local tag differs',
     'Check failed',
     'Check expired',
     'Unknown',

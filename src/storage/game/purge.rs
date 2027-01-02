@@ -118,12 +118,14 @@ pub(crate) async fn remove_server(
     if args["review"] != plan["review"] || args["eraseData"] != true {
         return Err(STALE.into());
     }
+    crate::resilience::verify(context, &json!({"ids":[id]})).await?;
     // Never force-remove a restarted server. Remove by full ID, then check
     // again for new mounts before touching the world or its backup index.
     engine::read(context, &["container", "rm", id])
         .await
         .map_err(|_| CHANGED)?;
     let finish = async {
+        crate::tools::forget_game(app, context, id, &server.key).await?;
         let records = inventory(context).await?;
         check_others(&records, &server, stack, context)?;
         if networks != owned_networks(context, stack, &records, &current["networks"]).await? {
@@ -158,6 +160,23 @@ pub(crate) async fn remove_server(
             .forget_service(context, id, stack)?;
         if !status["schedule"].is_null() {
             schedule(context, &server, root, &json!({"hours":0}))?;
+        }
+        if !status["alerts"].is_null() {
+            alerts::set(root, context, &server, &json!({"enabled":false}))?;
+        }
+        if !status["maintenance"].is_null() {
+            maintenance::configure(
+                root,
+                context,
+                &server,
+                &json!({"hours":0,"notice":0,"beforeDeploy":false,"backup":false}),
+            )?;
+        }
+        if status["commands"]
+            .as_array()
+            .is_some_and(|tasks| !tasks.is_empty())
+        {
+            hub::clear(root, context, &server)?;
         }
         let dir = archive::game_folder(root)?;
         for row in status["archives"].as_array().ok_or(CHANGED)? {

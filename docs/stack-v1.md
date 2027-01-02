@@ -10,7 +10,7 @@ Use this guide on a local Docker Engine with Docker Compose. Start in **Stacks**
 | Keep a shortcut to an externally managed project | Add to Zentauri or Track only | Saves an assignment without changing Docker |
 | Investigate one broken service | Open stack → Live logs | Reads selected container logs |
 | Bring existing YAML under revision control in Zentauri | Import Compose file → Compare with Docker | Stores a verified copy only after you confirm |
-| Install a preset immediately | Tools → App Store → Install | Creates a new local stack with dedicated storage |
+| Install a preset immediately | Tools → App Store → Install | Creates a new local stack with dedicated storage where needed |
 | Try a known app | Stacks → App Store → Built-in apps | Opens a draft to inspect before deployment |
 | Reuse a local definition | App Store → Saved templates | Copies YAML or a repository reference into the editor |
 | Track changes from Git | Deploy stack → Git repository | Fetches the selected branch or tag when deployed |
@@ -40,13 +40,15 @@ Choose **Live logs** on the stack overview. Up to eight containers open directly
 
 ## Install an app in one click
 
-Open **Tools → App Store** on a connected host as a global administrator. **Install** starts a deployment immediately. Zentauri picks an available project name and loopback port and creates a new stack with a dedicated data directory. It checks the resolved Compose plan against the preset before applying it. Docker can download missing images. The first startup may take several minutes.
+Open **Tools → App Store** on a connected host as a global administrator. **Install** starts a deployment immediately. Zentauri suggests a project name and loopback port and creates a new stack. Recipes with persistent storage receive dedicated directories by default. It checks the resolved Compose plan against the preset before applying it. Docker can download missing images. The first startup may take several minutes.
 
-Choose **Customize** to change the stack name, tag, port, bind address, restart policy, storage and environment. The default `127.0.0.1` binding is local to the Docker host. Publishing on all IPv4 interfaces may expose the service to other networks. Review the firewall and authentication first.
+Choose **Customize** to change the stack name, tag, port, bind address, restart policy, storage and environment. **Find port** checks Docker mappings and, on supported local installations, host TCP listeners. A suggested port remains unreserved. The default `127.0.0.1` binding is local to the Docker host. Publishing on all IPv4 interfaces may expose the service to other networks. Review the firewall and authentication first.
 
-- **Storage** defaults to a new `/srv/zentauri/apps/<stack>/data` folder. MongoDB also gets a sibling `config` directory. Deleting a stack leaves the files intact. Choose a new stack name if the directory already exists. With **Custom host directory**, prepare the `data` and, for MongoDB, `config` subdirectories and their permissions first. **Docker volume** is an explicit alternative.
+- **Storage** defaults to dedicated folders under `/srv/zentauri/apps/<stack>/` for persistent recipes. MongoDB gets `data` and `config`, for example. Stateless recipes skip storage creation. Deleting a stack leaves the files intact. Choose a new stack name if the directory already exists. With **Custom host directory**, prepare every subdirectory listed under **Customize** with the correct permissions before deploying. **Docker volume** is an explicit alternative.
 - **Limits** are independent. An empty field leaves that resource unlimited. Hosts enforcing `ZENTAURI_REQUIRE_LIMITS=1` require both values.
-- **Stack editor** opens the generated definition, including your changes. Review the project name, each host mount and the attached environment file before deployment. Additional variables use one `KEY=value` per line. The generated password stays in the environment file. A custom tag, custom path, extra variables or all-interface publication requires editor review. Leaving or reloading discards an unsaved draft.
+- **Stack editor** opens the generated definition, including your changes. Review the project name, each host mount and the attached environment file before deployment. Additional variables use one `KEY=value` per line. The generated password stays in the environment file. A custom tag, custom path, extra variables, shared database or all-interface publication requires editor review. Leaving or reloading discards an unsaved draft.
+
+See [App Store basics](app-store-2.md) and the [expanded catalog](app-catalog.md) for all 59 recipes. The following examples cover common first connections.
 
 | App | First connection |
 | --- | --- |
@@ -63,12 +65,14 @@ Choose **Reveal password** or **Copy password** on the result screen. Store gene
 
 Open **Manage stack** to inspect startup and logs. A completed deployment can still be initializing. If the stack was saved and startup failed, fix the cause and retry that stack. Starting a new installation creates a separate project. Use [volume backups](storage.md#backups) and the database's native tools to protect application data before removal or upgrades.
 
+**Installed apps** lists recognized projects. Review **Version history** for saved image tags, then use **Release notes** to compare upstream changes before upgrading. Choose **Save as template** to keep the recognized recipe settings without credentials, data or custom paths. For compatible web apps, **Set up proxy** proposes an authenticated HTTPS route. Review and approve it before allowing access from the trusted network.
+
 ## Launch an app from the App Store
 
-Choose **Stacks → App Store → Built-in apps**. Search by app name, category or image. The catalog includes Nginx, Redis, Valkey, MongoDB, PostgreSQL, MariaDB, Grafana, Uptime Kuma and Ollama.
+Choose **Stacks → App Store → Built-in apps**. Search by app name, category or image. The built-in library includes WordPress, Nextcloud, Immich, Gitea, Grafana and other apps. For a shared database connection use **Tools → App Store → Customize → Database**. See the [database setup guide](app-catalog.md#use-an-existing-database) for existing MySQL, MariaDB and PostgreSQL services.
 
 1. Choose an app and enter a unique project ID. Check the loopback host port against Docker and other programs on the host. A mapping to `127.0.0.1` is intended for clients on this computer.
-2. Review CPU, memory, storage and optional environment variables. A dedicated host directory provides persistence by default. A bind path must already exist on the Docker host with the required permissions. Nginx can serve an existing read-only document directory.
+2. Review CPU, memory, storage and optional environment variables. When available, a dedicated host directory provides persistence by default. A custom bind path must already exist on the Docker host with the required permissions. Nginx can serve an existing read-only document directory.
 3. For MongoDB, PostgreSQL, MariaDB or Grafana enter a new password. The generated Compose file uses a variable reference. The supplied value goes into the environment input. Database initialization settings often apply only to empty storage. Changing a variable alone may leave an existing database password unchanged.
 4. For Ollama review any optional NVIDIA GPU override, memory use and driver access. The model data lives separately from the image. Verify GPU availability on the host before deploying.
 5. Choose **Review in editor**. Inspect the base file, overrides and environment. Review the actual plan, including published ports, data paths, requested device access and permissions. Confirm only after checking how you will restore application data.

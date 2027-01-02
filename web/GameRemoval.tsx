@@ -106,11 +106,16 @@ export function GameRemoval({
               {server.archives.length} · {bytes(server.archives.reduce((sum, a) => sum + a.size, 0))}
             </dd>
           </div>
-          {(server.schedule || plan.volumeSchedule) && (
+          {(server.schedule || plan.volumeSchedule || server.maintenance || !!server.commands?.length) && (
             <div>
               <dt>Schedules</dt>
               <dd>
-                {[server.schedule && 'Game backups', plan.volumeSchedule && 'Volume backups']
+                {[
+                  server.schedule && 'Game backups',
+                  plan.volumeSchedule && 'Volume backups',
+                  server.maintenance && 'Game maintenance',
+                  !!server.commands?.length && 'Scheduled commands',
+                ]
                   .filter(Boolean)
                   .join(', ')}
               </dd>

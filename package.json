@@ -1,6 +1,6 @@
 {
   "name": "zentauri",
-  "version": "1.7.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,8 @@
     "lucide-react": "^0.544.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "simple-icons": "^15.17.0"
+    "simple-icons": "^15.17.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

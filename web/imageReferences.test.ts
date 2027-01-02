@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reference, tagged, localImage } from './imageReferences.ts'
+import { imageChange, reference, tagged, localImage } from './imageReferences.ts'
 import { playground } from './demo.ts'
 
 const { data } = playground('production')
@@ -27,4 +27,14 @@ test('only tag references offer an update check', () => {
   assert.equal(tagged('host:5000/app'), false)
   assert.equal(tagged('repo@' + oldId), false)
   assert.equal(tagged(oldId), false)
+})
+
+test('protected builds report a changed tag without prompting recreation', () => {
+  const controller = { ...container, protected: true, service: 'zentauri', stack: 'zentauri' }
+  assert.equal(imageChange(controller, currentId)?.text, 'Local tag differs')
+  assert.equal(imageChange(controller, currentId)?.kind, '')
+  assert.equal(imageChange(controller, oldId), undefined)
+  assert.equal(imageChange(controller), undefined)
+  assert.equal(imageChange({ ...controller, imageId: undefined }, currentId), undefined)
+  assert.equal(imageChange({ ...controller, protected: false }, currentId)?.text, 'Recreate required')
 })

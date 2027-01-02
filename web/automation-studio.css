@@ -1,0 +1,126 @@
+.as-studio,
+.as-column,
+.as-box,
+.as-group,
+.as-step,
+.as-event {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  align-content: start;
+}
+.as-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 2.4fr) minmax(255px, 1.15fr);
+  align-items: start;
+  gap: 18px;
+}
+.as-studio .as-box {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.as-studio .as-row,
+.as-studio h3,
+.as-studio span[draggable] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.as-row {
+  justify-content: space-between;
+}
+.as-row > select {
+  flex: 1;
+  min-width: min(165px, 100%);
+}
+.as-box h3 svg,
+.as-studio span[draggable] {
+  color: #b48dff;
+}
+.as-studio h3,
+.as-studio p {
+  margin: 0;
+}
+.as-studio p,
+.as-studio small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.as-studio label:not(.check, .action-link) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.as-studio .action-link {
+  cursor: pointer;
+}
+.as-studio .action-link input[hidden] {
+  display: none;
+}
+.as-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 14px;
+}
+.as-studio span[draggable] {
+  cursor: grab;
+}
+.as-studio .as-entry {
+  display: grid;
+  gap: 5px;
+  height: auto;
+  white-space: normal;
+  justify-items: start;
+  text-align: left;
+  padding-block: 12px;
+}
+.as-studio .as-entry[aria-pressed='true'] {
+  border-color: #9666ef;
+  background: #9563ea22;
+}
+.as-group,
+.as-step {
+  padding: 14px;
+  border: 1px solid #87869938;
+  border-radius: 12px;
+  background: #88859708;
+}
+.as-group .as-rule {
+  border-left: 2px solid #9465ff70;
+  padding-left: 12px;
+}
+.as-event {
+  padding-block: 12px;
+  border-top: 1px solid #87869938;
+  gap: 5px;
+}
+.as-box summary {
+  cursor: pointer;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+@media (max-width: 1360px) {
+  .as-layout {
+    grid-template-columns: minmax(210px, 1fr) minmax(0, 2.3fr);
+  }
+  .as-layout .as-column:last-child {
+    grid-column: 2;
+  }
+}
+@media (max-width: 990px) {
+  .as-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .as-layout .as-column:last-child {
+    grid-column: 1;
+  }
+  .as-group .as-rule {
+    padding: 4px 0 4px 8px;
+  }
+  .as-studio .as-box,
+  .as-step {
+    padding: 14px;
+  }
+}

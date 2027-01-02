@@ -29,7 +29,7 @@ print("{}")
         "--tmpfs=/data:size=32m", "--tmpfs=/tmp:size=32m",
         "--cpus=1", "--memory=256m", "-e", "ZENTAURI_MANAGE_HOME=1",
         "-e", "ZENTAURI_MONITOR_CONTEXTS=", "-v", str(stub) + ":/app/lifecycle.py:ro",
-        "-d", "zentauri:1.7.0",
+        "-d", "zentauri:6.0.0",
     )
     try:
         for _ in range(50):

@@ -29,6 +29,9 @@ importers:
       simple-icons:
         specifier: ^15.17.0
         version: 15.22.0
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@types/react':
         specifier: ^19.2.0
@@ -44,7 +47,7 @@ importers:
         version: 5.9.3
       vite:
         specifier: ^7.2.0
-        version: 7.3.8
+        version: 7.3.8(yaml@2.9.1)
 
 packages:
 
@@ -489,6 +492,11 @@ packages:
       yaml:
         optional: true
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
 snapshots:
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -771,7 +779,7 @@ snapshots:
 
   typescript@5.9.3: {}
 
-  vite@7.3.8:
+  vite@7.3.8(yaml@2.9.1):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -781,3 +789,6 @@ snapshots:
       tinyglobby: 0.2.17
     optionalDependencies:
       fsevents: 2.3.3
+      yaml: 2.9.1
+
+  yaml@2.9.1: {}

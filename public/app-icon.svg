@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="night" cx=".62" cy=".35" r=".72">
+      <stop stop-color="#321853"/>
+      <stop offset=".68" stop-color="#16121e"/>
+      <stop offset="1" stop-color="#0a0a0d"/>
+    </radialGradient>
+    <linearGradient id="cross" x1=".2" y1=".9" x2=".75" y2=".1">
+      <stop stop-color="#5920ac"/>
+      <stop offset=".45" stop-color="#aa59ff"/>
+      <stop offset="1" stop-color="#6532d0"/>
+    </linearGradient>
+    <linearGradient id="upper" x1="0" y1=".1" x2="1" y2=".9">
+      <stop stop-color="#f0dcff"/>
+      <stop offset="1" stop-color="#9956ff"/>
+    </linearGradient>
+    <linearGradient id="lower" x1="0" y1="0" x2=".9" y2=".8">
+      <stop stop-color="#7434da"/>
+      <stop offset="1" stop-color="#caadff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#night)"/>
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <path d="M288 115H428L218 399H84Z" fill="url(#cross)"/>
+    <path d="M157 109H417Q437 109 425 126L369 198H82L139 119Q146 109 157 109Z" fill="url(#upper)"/>
+    <path d="M355 403H95Q75 403 87 386L143 314H430L373 393Q366 403 355 403Z" fill="url(#lower)"/>
+  </g>
+</svg>

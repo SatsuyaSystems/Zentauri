@@ -1,0 +1,78 @@
+// Playwright on a temporary local controller. No Docker resources are created by the forms.
+const { withController } = require('./browser_controller.cjs')
+const assert = require('node:assert/strict')
+assert.match(process.argv[2] || '', /^zentauri:[a-z0-9.-]+$/)
+withController(null, async ({ ctx, origin }) => {
+  const page = await ctx.newPage()
+  const visit = async (route) => page.goto(origin + '/#/' + route)
+  const button = (label) => page.getByRole('button', { name: label, exact: true })
+  page.setDefaultTimeout(12500)
+  page.on('dialog', (dialog) => (dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss()))
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await visit('settings')
+  const layout = page.locator('.w4-sidebar')
+  await layout.locator('summary').click()
+  const checkbox = layout.getByRole('checkbox', { name: 'Compare', exact: true })
+  await checkbox.uncheck()
+  await button('Undo').click()
+  assert(await checkbox.isChecked())
+  await checkbox.uncheck()
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith(':nav4'))
+    localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)), null, 2))
+  })
+  await button('Undo').click()
+  await page.getByText('Settings have changed again. Nothing was overwritten.').waitFor()
+  await button('Dismiss undo').click()
+  await checkbox.check()
+  await button('Dismiss undo').click()
+  console.log('PASS preference undo and concurrent-change refusal')
+  await visit('networks/view/bridge')
+  await page.locator('.z-recent summary').click()
+  await page.locator('.z-recent a[href="#/networks/view/bridge"]').waitFor()
+  await button('Clear recent').click()
+  await page.locator('.z-recent').waitFor({ state: 'detached' })
+  console.log('PASS recent route and local removal')
+  for (const kind of ['networks', 'volumes']) {
+    const p = await ctx.newPage()
+    p.setDefaultTimeout(14000)
+    p.on('dialog', (dialog) => (dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss()))
+    await p.goto(origin + '/#/' + kind + '/new')
+    await p.locator('input[name=name]').fill('fixture-' + kind)
+    if (kind === 'networks') {
+      await p.locator('input[name=subnet]').fill('192.0.2.0/24')
+      await p.locator('input[name=internal]').check()
+    }
+    await p.locator('textarea[name=labels]').fill('private=should-never-be-saved')
+    assert(!(await p.evaluate(() => JSON.stringify(sessionStorage).includes('should-never-be-saved'))))
+    await p.reload()
+    await p.getByRole('button', { name: 'Restore draft' }).click()
+    assert.equal(await p.locator('input[name=name]').inputValue(), 'fixture-' + kind)
+    if (kind === 'networks') {
+      assert.equal(await p.locator('input[name=subnet]').inputValue(), '192.0.2.0/24')
+      assert(await p.locator('input[name=internal]').isChecked())
+    }
+    assert.equal(await p.locator('textarea[name=labels]').inputValue(), '')
+    await p.reload()
+    await p.getByRole('button', { name: 'Discard draft' }).click()
+    assert(
+      !(await p.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith('zt:resource-draft:')))),
+    )
+    await p.close()
+    console.log('PASS ' + kind + ' draft restore, privacy, discard')
+  }
+  await visit('containers/new')
+  const resources = page.locator('.wl-sections button').filter({ hasText: 'Resources' })
+  await resources.click()
+  await page.getByLabel('CPU cores').fill('0.45')
+  await page.reload()
+  await button('Restore draft').click()
+  await resources.click()
+  assert.equal(await page.getByLabel('CPU cores').inputValue(), '0.45')
+  console.log('PASS container limit draft restored after reload')
+  assert.deepEqual(errors, [])
+}).catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

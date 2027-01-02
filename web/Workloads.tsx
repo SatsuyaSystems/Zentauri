@@ -1,3 +1,6 @@
+import { safeDraft } from './everyday'
+import { scopes } from './tasks'
+import { tr } from './locale'
 import { DockerPreview } from './DockerPreview'
 import { useStackNavigation } from './stackNavigation'
 import { containerPreview } from './dockerPreview'
@@ -32,6 +35,7 @@ import { Rows } from './WorkloadRows'
 import { GpuSelector } from './GpuSelector'
 
 type Props = {
+  editCompose?: (yaml: string) => void
   call: Call
   op: string
   container?: Container
@@ -116,7 +120,7 @@ type Draft = {
   gpuDevices: string
 }
 const blank: Spec = { network: 'bridge', restart: 'no', image: '' }
-const count = (n: number) => (n === 1 ? '1 container' : n + ' containers')
+const count = (n: number) => n + ' ' + tr(n === 1 ? 'container' : 'containers')
 
 export function Workloads(props: Props) {
   if (props.op === 'workload.history') return <RecoveryPoints {...props} />
@@ -377,11 +381,12 @@ function Configure(props: Props) {
   const action = op.slice('workload.'.length)
   const title =
     action === 'compose'
-      ? 'Export Compose'
+      ? tr('Export Compose')
       : action === 'create'
-        ? 'Create container'
-        : container?.name || (action === 'update' ? 'Update ' : 'Roll back ') + count(ids?.length || 0)
-  if (yaml && !error) return <Export yaml={yaml} close={close} total={ids?.length || 1} />
+        ? tr('Create container')
+        : container?.name || tr(action === 'update' ? 'Update' : 'Roll back') + ' ' + count(ids?.length || 0)
+  if (yaml && !error)
+    return <Export editCompose={props.editCompose} yaml={yaml} close={close} total={ids?.length || 1} />
   if (error || !records) {
     return (
       <ResourcePage title={title} onClose={close} wide>
@@ -398,7 +403,17 @@ function Configure(props: Props) {
   return <Editor {...props} initial={action as Operation} records={records} title={title} />
 }
 
-function Export({ yaml, close, total }: { yaml: string; close: () => void; total: number }) {
+function Export({
+  yaml,
+  close,
+  total,
+  editCompose,
+}: {
+  editCompose?: Props['editCompose']
+  yaml: string
+  close: () => void
+  total: number
+}) {
   function download() {
     const href = URL.createObjectURL(new Blob([yaml], { type: 'application/yaml' }))
     const link = document.createElement('a')
@@ -410,13 +425,21 @@ function Export({ yaml, close, total }: { yaml: string; close: () => void; total
   return (
     <ResourcePage
       title="Export Compose"
-      subtitle={'Draft from ' + count(total)}
+      subtitle={tr('Draft from') + ' ' + count(total)}
       onClose={close}
       wide
       actions={
-        <button className="primary" onClick={download}>
-          <Download /> Download YAML
-        </button>
+        <>
+          <button className={editCompose ? '' : 'primary'} onClick={download}>
+            <Download /> Download YAML
+          </button>
+          {editCompose && (
+            <button className="primary" onClick={() => editCompose(yaml)}>
+              <FileCode2 />
+              Open in stack editor
+            </button>
+          )}
+        </>
       }
     >
       <div className="col workload">
@@ -482,7 +505,7 @@ function Editor({
   const [notice, inform] = useState('')
   const [grant, approvePrivilege] = useState('')
   const [history, showHistory] = useState(false)
-  const [backupVolumes, setBackupVolumes] = useState(false)
+  const [backupVolumes, setBackupVolumes] = useState(true)
   const [modified, markModified] = useState(false)
   const [gpuOpen, setGpuOpen] = useState<boolean>()
   const navigation = useStackNavigation(modified || busy, busy, {
@@ -491,7 +514,26 @@ function Editor({
       ? 'Wait for Docker to finish before leaving.'
       : 'Leaving this page discards your unsaved container settings, including other action tabs.',
   })
-  const saved = (message: string) => navigation.leave(() => finish(message))
+  const draftKey =
+    'zt:limits:' + JSON.stringify([scopes.get(call), action, container?.id || '', imageId || ''])
+  function readDraft() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(draftKey) || 'null')
+      if (v && Date.now() - v.time < 86400000 && v.proof === source?.proof) return safeDraft(v.spec)
+    } catch {}
+  }
+  const [recover, offer] = useState(readDraft)
+  useEffect(() => offer(readDraft()), [draftKey])
+  const clearDraft = () => {
+    try {
+      sessionStorage.removeItem(draftKey)
+    } catch {}
+    offer(undefined)
+  }
+  const saved = (message: string) => {
+    clearDraft()
+    navigation.leave(() => finish(message))
+  }
   const volumeNames = [...new Set(records.flatMap((r) => r.volumes || []))].sort()
   if (history)
     return (
@@ -557,7 +599,7 @@ function Editor({
     healthTimeout: 'Health timeout',
     workdir: 'Working directory',
   }
-  const fieldLabel = (key: string) => labels[key] || key[0].toUpperCase() + key.slice(1)
+  const fieldLabel = (key: string) => tr(labels[key] || key[0].toUpperCase() + key.slice(1))
   const live = action === 'edit' && !pull && liveKeys.length > 0 && !replaceKeys.length
   const unavailable =
     !!busy ||
@@ -576,6 +618,18 @@ function Editor({
       Object.keys(next).some((k) => k !== 'section')
     )
       markModified(true)
+    if (next.spec && scopes.get(call) && settings) {
+      const keep = safeDraft(Object.fromEntries(Object.entries(next.spec).filter(([k, v]) => v !== seed[k])))
+      try {
+        if (Object.keys(keep).length)
+          sessionStorage.setItem(
+            draftKey,
+            JSON.stringify({ time: Date.now(), proof: source?.proof, spec: keep }),
+          )
+        else sessionStorage.removeItem(draftKey)
+      } catch {}
+      offer(undefined)
+    }
     setDrafts((prev) => ({ ...prev, [action]: { ...(prev[action] || draft), ...next } }))
     warn('')
   }
@@ -643,7 +697,7 @@ function Editor({
           backupVolumes: action === 'update' && backupVolumes,
           confirm: action === 'update' ? 'UPDATE' : 'ROLLBACK',
         })
-        saved((action === 'update' ? 'Updated ' : 'Rolled back ') + count(targets.length))
+        saved(tr(action === 'update' ? 'Updated' : 'Rolled back') + ' ' + count(targets.length))
       } else {
         await call('workload.' + action, action === 'rename' ? base : { ...base, spec: changed, pull, start })
         saved(
@@ -674,7 +728,7 @@ function Editor({
     }
     return (
       <label key={key}>
-        {label}
+        {tr(label)}
         {extra ? <textarea rows={3} {...attrs} /> : <input {...attrs} />}
       </label>
     )
@@ -683,7 +737,7 @@ function Editor({
     return (
       <label key={key} className="wl-check">
         <input type="checkbox" checked={!!spec[key]} onChange={(e) => change(key, e.target.checked)} />
-        {label}
+        {tr(label)}
       </label>
     )
   }
@@ -720,9 +774,9 @@ function Editor({
             <Box /> {source.running ? 'Running' : 'Stopped'} · {source.spec.image}
           </span>
         ) : action === 'create' ? (
-          'Choose a name and image. Configure other settings as needed.'
+          tr('Choose a name and image. Configure other settings as needed.')
         ) : (
-          'Standalone containers'
+          tr('Standalone containers')
         )
       }
       wide
@@ -731,6 +785,20 @@ function Editor({
       }}
     >
       {navigation.confirmation}
+      {settings && recover && (
+        <div className="panel pad col">
+          <strong>Unsaved resource settings</strong>
+          <small>
+            {Object.entries(recover)
+              .map(([k, v]) => k + ' = ' + v)
+              .join(' · ')}
+          </small>
+          <div className="row tools">
+            <button onClick={() => patch({ spec: { ...spec, ...recover } })}>Restore draft</button>
+            <button onClick={clearDraft}>Discard draft</button>
+          </div>
+        </div>
+      )}
       <form className="workload" onSubmit={submit}>
         <fieldset disabled={busy}>
           {container && (
@@ -739,7 +807,7 @@ function Editor({
                 .filter((op) => op !== 'create')
                 .map((op) => (
                   <button type="button" aria-pressed={action === op} key={op} onClick={() => select(op)}>
-                    {operations[op]}
+                    {tr(operations[op])}
                   </button>
                 ))}
             </div>
@@ -762,7 +830,7 @@ function Editor({
                         aria-pressed={section === value}
                         onClick={() => patch({ section: value })}
                       >
-                        <Icon /> {value}
+                        <Icon /> {tr(value)}
                         {modified && <span className="wl-dot" title="Modified" />}
                       </button>
                     )
@@ -1029,51 +1097,57 @@ function Editor({
                           limit. Shared memory sets the size of /dev/shm.
                         </small>
                       </div>
-                      <details className="wl-gpu" open={gpuOpen ?? !!gpu} onToggle={(e) => setGpuOpen(e.currentTarget.open)}>
+                      <details
+                        className="wl-gpu"
+                        open={gpuOpen ?? !!gpu}
+                        onToggle={(e) => setGpuOpen(e.currentTarget.open)}
+                      >
                         <summary>GPU access{gpu ? ' · Configured' : ''}</summary>
-                        {(gpuOpen ?? !!gpu) && <div className="wl-group">
-                        <div className="wl-presets" role="group" aria-label="GPU presets">
-                          {presets.map(({ label, value }) => (
-                            <button
-                              key={label}
-                              type="button"
-                              aria-pressed={gpu === value}
-                              onClick={() => change('gpu', value)}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        <GpuSelector
-                          call={call}
-                          choice={gpu}
-                          capabilities={String(spec.gpuCapabilities || '')}
-                          change={change}
-                        />
-                        <div className="wl-field">
-                          {!direct && input('gpu', 'GPU selector', 'all, a count, or device=0,1')}
-                          {direct ? (
-                            <details className="wl-direct" open>
-                              <summary>NVIDIA direct requirements</summary>
-                              <p>
-                                Shares GPU 0 and read-only NVIDIA driver files from a Linux x86-64 Debian or
-                                Ubuntu host with a compatible glibc image. No NVIDIA container runtime is
-                                required.
-                              </p>
-                              <small>
-                                Maps /dev/nvidia0, /dev/nvidiactl and /dev/nvidia-uvm. The host must provide
-                                /usr/bin/nvidia-smi and the libraries libcuda.so.1, libnvidia-ml.so.1 and
-                                libnvidia-ptxjitcompiler.so.1 under /usr/lib/x86_64-linux-gnu/. Rootless or
-                                restricted hosts may block access.
-                              </small>
-                            </details>
-                          ) : (
-                            <small>
-                              Select a count or device IDs using the Docker GPU runtime or CDI.
-                            </small>
-                          )}
-                        </div>
-                      </div>}
+                        {(gpuOpen ?? !!gpu) && (
+                          <div className="wl-group">
+                            <div className="wl-presets" role="group" aria-label="GPU presets">
+                              {presets.map(({ label, value }) => (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  aria-pressed={gpu === value}
+                                  onClick={() => change('gpu', value)}
+                                >
+                                  {tr(label)}
+                                </button>
+                              ))}
+                            </div>
+                            <GpuSelector
+                              call={call}
+                              choice={gpu}
+                              capabilities={String(spec.gpuCapabilities || '')}
+                              change={change}
+                            />
+                            <div className="wl-field">
+                              {!direct && input('gpu', 'GPU selector', 'all, a count, or device=0,1')}
+                              {direct ? (
+                                <details className="wl-direct" open>
+                                  <summary>NVIDIA direct requirements</summary>
+                                  <p>
+                                    Shares GPU 0 and read-only NVIDIA driver files from a Linux x86-64 Debian
+                                    or Ubuntu host with a compatible glibc image. No NVIDIA container runtime
+                                    is required.
+                                  </p>
+                                  <small>
+                                    Maps /dev/nvidia0, /dev/nvidiactl and /dev/nvidia-uvm. The host must
+                                    provide /usr/bin/nvidia-smi and the libraries libcuda.so.1,
+                                    libnvidia-ml.so.1 and libnvidia-ptxjitcompiler.so.1 under
+                                    /usr/lib/x86_64-linux-gnu/. Rootless or restricted hosts may block access.
+                                  </small>
+                                </details>
+                              ) : (
+                                <small>
+                                  Select a count or device IDs using the Docker GPU runtime or CDI.
+                                </small>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </details>
                       <div className="wl-field">
                         {input('devices', 'Host devices', '/dev/video0:/dev/video0:rw', true)}
@@ -1206,6 +1280,18 @@ function Editor({
             {action === 'edit' && (liveKeys.length > 0 || replaceKeys.length > 0 || pull) && (
               <div className="wl-review col">
                 <strong>Review changes</strong>
+                {[...liveKeys, ...replaceKeys].map((k) => {
+                  const hidden = ['env', 'labels', 'health', 'entrypoint', 'command', 'logOptions'].includes(
+                    k,
+                  )
+                  return (
+                    <div key={k} className="wl-diff">
+                      <small>{fieldLabel(k)}</small>
+                      <code>− {hidden ? 'Hidden' : String(seed[k] ?? '') || 'Default'}</code>
+                      <code>+ {hidden ? 'Updated privately' : String(changed[k] ?? '') || 'Default'}</code>
+                    </div>
+                  )
+                })}
                 {!!liveKeys.length && (
                   <small>
                     Can update in place ·{' '}
@@ -1214,7 +1300,7 @@ function Editor({
                         (k) =>
                           fieldLabel(k) +
                           ' (' +
-                          (seed[k] || 'unlimited') +
+                          (seed[k] || tr('unlimited')) +
                           ' → ' +
                           changed[k] +
                           (k === 'memory' ? ' MiB' : '') +
@@ -1226,7 +1312,7 @@ function Editor({
                 {(!!replaceKeys.length || pull) && (
                   <small>
                     Requires recreation ·{' '}
-                    {[...replaceKeys.map(fieldLabel), ...(pull ? ['image pull'] : [])].join(', ')}
+                    {[...replaceKeys.map(fieldLabel), ...(pull ? [tr('image pull')] : [])].join(', ')}
                   </small>
                 )}
                 {live && (
@@ -1312,7 +1398,7 @@ function Editor({
                   }
                   disabled={unavailable}
                 >
-                  {busy ? 'Working…' : trigger}
+                  {busy ? 'Working…' : tr(trigger)}
                 </button>
                 {action === 'webhook' && hook && (
                   <button type="submit" className="danger" value="revoke" disabled={unavailable}>

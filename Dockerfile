@@ -4,6 +4,7 @@ RUN npm install -g pnpm@11.25.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web ./web
+COPY src/storage/app_recipes.json ./src/storage/
 COPY docs ./docs
 COPY README.md ./
 COPY public ./public
@@ -23,10 +24,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 
 FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
 RUN apk add --no-cache ca-certificates curl python3 git openssh-client openldap-clients kubectl helm && ldapsearch -VV && kubectl version --client && helm version && docker compose version && docker buildx version
+RUN apk add --no-cache restic rclone iputils-ping py3-fido2
 RUN apk add --no-cache nginx openssl iproute2 libqrencode-tools py3-zeroconf
 COPY ops/backend.conf ops/local.conf /etc/nginx/
 COPY ops/home/*.py /app/
-COPY scripts/controller_update.py scripts/agent_link.py scripts/backup.py scripts/config_backup.py scripts/recovery.py scripts/recovery_data.py /usr/local/lib/zentauri/
+COPY scripts/data6.py scripts/data6_migration.py scripts/infra6.py scripts/runtime6.py scripts/players.py scripts/portal.py scripts/control.py scripts/resilience.py scripts/passkeys.py scripts/directory.py scripts/upgrade_lab.py scripts/archives.py scripts/operations.py scripts/inspector.py scripts/controller_update.py scripts/agent_link.py scripts/backup.py scripts/config_backup.py scripts/recovery.py scripts/recovery_data.py /usr/local/lib/zentauri/
 COPY --from=server /build/zentauri /usr/local/bin/zentauri
 ENV ZENTAURI_BIND=0.0.0.0:7878 ZENTAURI_DATA=/data DOCKER_CONFIG=/data/docker
 LABEL io.zentauri.protected="true" org.opencontainers.image.source="https://github.com/SatsuyaSystems/Zentauri"

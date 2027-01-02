@@ -3,7 +3,7 @@ import secrets
 import subprocess
 import tempfile
 
-IMAGE = "zentauri:1.7.0"
+IMAGE = "zentauri:6.0.0"
 
 # Exercise the real local Docker CLI, shared socket, TLS files and lifecycle manager.
 # Isolate the child from the host network, and simulate a trusted loopback link.
@@ -49,7 +49,8 @@ try:
     action("startup")
     default = action()
     assert default["state"] == "disabled"
-    assert action("home.scan")["interfaces"] == []
+    interfaces = action("home.scan")["interfaces"]
+    assert interfaces and all(link["name"] == "lo" and not link["networkId"] for link in interfaces)
     assert engine.current() is None and not manager.SETTINGS.exists()
     assert not (root / "identity").exists()
     print("PASS no home container, settings or keys after startup, status or discovery")

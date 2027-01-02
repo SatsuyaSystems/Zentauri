@@ -1,0 +1,261 @@
+.six-heading,
+.six-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.six-hint {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 0;
+}
+.six-hint svg {
+  height: 13px;
+  width: 13px;
+}
+button.six-drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  height: 22px;
+  width: 14px;
+  min-width: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: grab;
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+button.six-drag svg {
+  max-width: 13px;
+  height: 15px;
+}
+button.six-drag:hover,
+button.six-drag:focus-visible,
+th[draggable='true']:hover button.six-drag {
+  opacity: 1;
+  color: #c3a6ff;
+}
+:root[data-contrast='high'] {
+  --line: #62616c;
+  --muted: #d0ccdb;
+  --primary: #c6a9ff;
+  color-scheme: dark;
+}
+:root[data-contrast='high'] :is(button, input, textarea, select, .panel) {
+  border-color: #74707f;
+}
+:root[data-contrast='high'] :focus-visible {
+  outline: 3px solid #e1ccff;
+  outline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .six-heading {
+    gap: 4px;
+  }
+  button.six-drag {
+    width: 24px;
+    min-width: 24px;
+    height: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.six-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.six-bar,
+.six-fields {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.six-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  align-items: end;
+}
+.six-bar > :is(h2, b, code):first-child {
+  margin-right: auto;
+  min-width: 0;
+}
+.six-bar b svg {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.six-page small,
+.six-image small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.six-page label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.six-page :is(textarea, input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+}
+.six-bar > input:not([type='checkbox']) {
+  width: min(270px, 100%);
+}
+.six-page progress {
+  width: 100%;
+  accent-color: #aa7aff;
+  height: 9px;
+}
+.six-page pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  margin: 0;
+  font-size: 13px;
+}
+.six-page button[aria-pressed='true'] {
+  border-color: #b995ff;
+  background: #38285a;
+  color: #eadfff;
+}
+.six-map {
+  height: 300px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.six-tree,
+button.six-tile {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+button.six-tile {
+  border-radius: 4px;
+  box-shadow: none;
+  padding: 0;
+  flex-direction: column;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+button.six-tile small {
+  color: #e1d5ff;
+}
+.six-image {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(104px, auto) 94px;
+  gap: 10px 16px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+  font-size: 13px;
+}
+.six-image small {
+  margin-top: 5px;
+}
+fieldset.six-builder {
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  min-inline-size: 0;
+  background: #111017;
+}
+.six-board {
+  padding: 10px 16px;
+  max-height: 380px;
+  overflow: auto;
+  background:
+    radial-gradient(circle, #302b40 1px, transparent 1px) 0 0/14px 14px,
+    #0d0c12;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  min-height: 94px;
+}
+.six-board svg {
+  pointer-events: none;
+}
+.six-board button.six-node {
+  position: absolute;
+  height: 76px;
+  width: 39%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+  text-align: left;
+  overflow: hidden;
+  padding: 7px 12px;
+  cursor: grab;
+}
+.six-board button.six-node > * {
+  width: 100%;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.six-board button.six-node small {
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .six-image {
+    grid-template-columns: 20px minmax(0, 1fr) 80px;
+  }
+  .six-image > :nth-child(3) {
+    grid-column: 2;
+  }
+  .six-image > :nth-child(4) {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .six-board {
+    padding: 8px;
+  }
+  .six-board button.six-node {
+    padding: 4px;
+  }
+  .six-page {
+    gap: 12px;
+  }
+  .six-bar > label {
+    flex: 1 1 190px;
+  }
+}
+@media (max-width: 750px) {
+  .six-hint {
+    display: none;
+  }
+}
+.six-builder .six-bar > label {
+  flex: 1 1 190px;
+}

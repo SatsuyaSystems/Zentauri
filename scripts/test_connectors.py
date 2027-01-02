@@ -19,6 +19,17 @@ class Connectors(unittest.TestCase):
             self.assertEqual(post.call_args.args[0],"https://api.telegram.org/bot42:test/sendMessage")
             self.assertEqual(post.call_args.kwargs["data"], {"chat_id":"7","text":"Test"})
 
+    def test_gotify_and_ntfy_json_delivery(self):
+        base = "https://alerts.example.org/"
+        with patch.object(connectors, "request") as post:
+            connectors.send("gotify", {"endpoint": base, "token": "fixture"}, "Example")
+            post.assert_called_with(base + "message", {"X-Gotify-Key": "fixture"},
+                                    {"title": "Zentauri", "message": "Example", "priority": 5})
+            for token in ("", "fixture"):
+                connectors.send("ntfy", {"endpoint": base, "token": token, "topic": "alerts"}, "Example")
+                post.assert_called_with(base, {"Authorization": "Bearer " + token} if token else {},
+                                        {"topic": "alerts", "title": "Zentauri", "message": "Example"})
+
     def test_encrypted_mail(self):
         for port in ("465","587"):
             mail = "SMTP_SSL" if port=="465" else "SMTP"

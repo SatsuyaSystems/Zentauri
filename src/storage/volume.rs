@@ -10,7 +10,11 @@ use super::Result;
 const MARK: &str = "io.zentauri.creation";
 const HELPER: &str =
     "python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e";
-const SCRIPT: &str = include_str!("helper.py");
+const SCRIPT: &str = concat!(
+    include_str!("game/world.py"),
+    "\n",
+    include_str!("helper.py")
+);
 
 pub(super) async fn inspect(context: &str, name: &str, marker: Option<&str>) -> Result<String> {
     inspect_volume(context, name, marker, false).await
@@ -91,7 +95,14 @@ fn helper(source: Mount<'_>, op: &str, restore_label: Option<&str>) -> Result<Ve
     crate::policy::check_image(&image)?;
     let readonly = matches!(
         op,
-        "backup" | "list" | "read" | "chunk" | "inspectGame" | "inspectApp"
+        "backup"
+            | "list"
+            | "read"
+            | "chunk"
+            | "inspectGame"
+            | "inspectApp"
+            | "Players"
+            | "WorldList"
     );
     let mode = if readonly { ",readonly" } else { "" };
     let mount = match source {
@@ -145,7 +156,19 @@ fn helper(source: Mount<'_>, op: &str, restore_label: Option<&str>) -> Result<Ve
     }
     let game = !matches!(source, Mount::Volume(_));
     if matches!(op, "restore" | "metadata" | "save")
-        || game && matches!(op, "upload" | "writePart" | "mkdir" | "extract" | "copy")
+        || game
+            && matches!(
+                op,
+                "upload"
+                    | "writePart"
+                    | "mkdir"
+                    | "extract"
+                    | "copy"
+                    | "WorldImport"
+                    | "GameOwner"
+                    | "GameIcon"
+                    | "WorldExport"
+            )
     {
         args.push("--cap-add=CHOWN");
     }
@@ -246,7 +269,12 @@ pub(super) async fn mounted_files(
         inspect(context, name, None).await?;
     }
     let cmd = helper(source, op, None)?;
-    let raw=engine::run(Some(context),&cmd,Some(&args.to_string()),120).await
+    let seconds = if matches!(op, "WorldImport" | "WorldExport") {
+        600
+    } else {
+        120
+    };
+    let raw=engine::run(Some(context),&cmd,Some(&args.to_string()),seconds).await
         .map_err(|_|"Could not run the file helper. Check volume access, image availability and Docker limits.")?.0;
     let result: Value =
         serde_json::from_str(&raw).map_err(|_| "Unexpected response from the file helper.")?;

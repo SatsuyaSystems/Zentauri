@@ -27,6 +27,8 @@ import { CopyText } from './ui'
 import { useStackNavigation } from './stackNavigation'
 import {
   checkGame,
+  modes,
+  difficulties,
   defaults,
   defaultFolder,
   worldFolder,
@@ -38,15 +40,19 @@ import {
   summary,
   type Draft,
   type Game,
-} from './gameServers'
+} from './gameServers.ts'
 import { GameFields } from './GameFields'
+import { GameCatalog } from './GameCatalog'
 import { GameManager } from './GameManager'
-import { availableForEdit, guidedRequest, type EditGame } from './gameEditor'
-import { redactGamePassword } from './gameServers'
+import { availableForEdit, guidedRequest, copySettings, type EditGame } from './gameEditor'
+import { StoragePlaces } from './StoragePlaces'
+import { gameTemplate, loadTemplate } from './gameTemplates'
+import { redactGamePassword } from './gameServers.ts'
 import { GameArt } from './GameArt'
 import './game-servers.css'
 
 export type GameProps = {
+  context: string
   hash: string
   data: Snapshot
   call: Call
@@ -192,7 +198,8 @@ export default function GameServers(props: GameProps) {
             <Builder
               {...props}
               blocked={blocked}
-              edit={edit}
+              edit={view === 'clone-settings' ? undefined : edit}
+              clone={view === 'clone-settings' ? edit : undefined}
               game={game}
               close={() => {
                 location.hash = '#/game-servers/' + member.id
@@ -260,11 +267,38 @@ function Builder({
   session,
   game,
   edit,
+  clone,
   close,
-}: GameProps & { blocked: string; game: Game; edit?: EditGame; close: () => void }) {
-  const [initial] = useState(() => edit?.draft ?? defaults(game, data, session.restricted))
+}: GameProps & { blocked: string; game: Game; edit?: EditGame; clone?: EditGame; close: () => void }) {
+  const [initial] = useState(() =>
+    clone
+      ? copySettings(clone.draft, data, session.restricted)
+      : (edit?.draft ?? defaults(game, data, session.restricted)),
+  )
   const [volume] = useState(() => edit?.volume ?? newWorld())
-  const [draft, set] = useState(initial)
+  const [draft, set] = useState(() => {
+    const q = new URLSearchParams(location.hash.split('?')[1])
+    const world = q.get('world')
+    const mode = q.get('mode') || '',
+      difficulty = q.get('difficulty') || '',
+      players = q.get('players') || ''
+    return edit && game === 'java' && world && /^[a-zA-Z0-9][\w-]{0,47}$/.test(world)
+      ? {
+          ...initial,
+          world,
+          mode: modes.includes(mode) ? mode : initial.mode,
+          difficulty: difficulties.includes(difficulty) ? difficulty : initial.difficulty,
+          players: /^[1-9][0-9]{0,3}$/.test(players) ? players : initial.players,
+        }
+      : initial
+  })
+  const checkpoint =
+    !!edit &&
+    game === 'java' &&
+    (['world', 'addons', 'pack', 'packVersion', 'server', 'version'] as const).some(
+      (k) => draft[k] !== initial[k],
+    )
+  const [progress, phase] = useState('')
   const [busy, work] = useState(false)
   const [review, show] = useState<{ args: ReturnType<typeof guidedRequest>; plan: Reviewed['plan'] }>()
   const [accepted, accept] = useState(false)
@@ -349,6 +383,11 @@ function Builder({
           )
         show({ args, plan })
       } else {
+        if (checkpoint && edit) {
+          phase('Saving and verifying a game checkpoint…')
+          await call('storage.gameCheckpoint', { container: edit.c.id, key: edit.storageKey })
+          phase('Checkpoint verified. Applying settings…')
+        }
         await call('deploy.save', { ...review.args, review: review.plan.review, removeOrphans: false })
         if (!mounted.current) return
         nav.leave()
@@ -371,6 +410,7 @@ function Builder({
       }
     } finally {
       work(false)
+      phase('')
     }
   }
   const stack = resourceHash({ op: 'stack', name })
@@ -457,6 +497,13 @@ function Builder({
                     (bind ? 'host folder' : 'volume') +
                     ' when the container is replaced.'}
               </p>
+              {checkpoint && (
+                <div className="notice">
+                  Zentauri will save and verify a game checkpoint before applying world, version or mod
+                  changes. A failed backup cancels deployment. For an offline copy, stop the server first.
+                </div>
+              )}
+              {progress && <div role="status">{progress}</div>}
               <div className="game-access">
                 <h3>
                   <HardDrive />
@@ -520,7 +567,77 @@ function Builder({
                   </select>
                 </label>
               </div>
+              {clone && (
+                <div className="notice">
+                  Copying settings from {clone.c.name}. The new project uses separate storage and generated
+                  replacement passwords.
+                </div>
+              )}
+              <details className="game-catalog">
+                <summary>Settings templates</summary>
+                <div className="gm-catalog-content">
+                  <small>
+                    Export gameplay rules, resource limits and mod selections. Names, host paths, ports,
+                    player lists and passwords are excluded. Review downloaded templates and their mods before
+                    deploying.
+                  </small>
+                  <div className="gm-actions">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const a = document.createElement('a')
+                        a.href = URL.createObjectURL(
+                          new Blob([gameTemplate(draft)], { type: 'application/json' }),
+                        )
+                        a.download = game + '.zentauri.json'
+                        a.click()
+                        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+                      }}
+                    >
+                      Export template
+                    </button>
+                    {!edit && (
+                      <label>
+                        Import template
+                        <input
+                          type="file"
+                          accept=".json"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0]
+                            e.target.value = ''
+                            if (!f) return
+                            try {
+                              if (f.size > 65536) throw Error('Templates are limited to 64 KiB.')
+                              const imported = loadTemplate(await f.text(), game, data, session.restricted)
+                              if (
+                                window.confirm(
+                                  'Replace this draft with the template and reset private settings?',
+                                )
+                              ) {
+                                set(imported)
+                                warn('')
+                                accept(false)
+                                setChecked(false)
+                              }
+                            } catch (error) {
+                              warn((error as Error).message)
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
+              </details>
               <GameFields draft={draft} change={change} />
+              {java && (
+                <GameCatalog
+                  key={draft.server + ':' + draft.version}
+                  draft={draft}
+                  change={change}
+                  call={call}
+                />
+              )}
               <h3 className="game-section">
                 <Server />
                 Resource limits
@@ -568,6 +685,14 @@ function Builder({
                       </label>
                     )}
                   </div>
+                  {bind && <StoragePlaces name={draft.name} onPick={(path) => change({ folder: path })} />}
+                  {bind && ['cs2', 'vrising', 'sevendays'].includes(game) && (
+                    <small>
+                      A new default directory is assigned to UID 1000 on local Compose installations. For
+                      custom paths or other hosts, prepare a dedicated empty directory writable by UID 1000
+                      first.
+                    </small>
+                  )}
                   {bind ? (
                     <div className="game-folder-note">
                       <small>
@@ -606,7 +731,7 @@ function Builder({
               </div>
               <div>
                 <dt>Players</dt>
-                <dd>{players}</dd>
+                <dd>{game === 'dst' ? 'Cluster settings' : players}</dd>
               </div>
               <div>
                 <dt>Memory</dt>

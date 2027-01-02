@@ -60,7 +60,7 @@ On a standard rootful Linux Docker host, use **Settings → Network access** to 
 
 A fresh install runs one controller. Choosing **Enable network access** runs a disposable host interface check without mounts. Saving the trusted network starts `<project>-home-1` from the exact controller image. Disabling access and saving removes that container. A normal controller shutdown also removes it, preserving the enabled preference. Startup restores it only for an enabled installation. The controller checks the ownership label and both mount sources before removing anything. Keep the project name and the private directory stable.
 
-Version 1.7.0 defaults to `/srv/zentauri/network`. Upgrading from 1.4.1 requires stopping the old controller and moving the existing private network directory from `/srv/zentauri-private/network` to that location with ownership and permissions intact. Alternatively keep the old directory with an explicit `ZENTAURI_HOME_DIR`. Never merge two identities. Check the original CA fingerprint after startup. The old 1.4.0 control volume only carried a socket. Inspect it and confirm it is unused before removing it.
+Version 6.0.0 defaults to `/srv/zentauri/network`. Upgrading from 1.4.1 requires stopping the old controller and moving the existing private network directory from `/srv/zentauri-private/network` to that location with ownership and permissions intact. Alternatively keep the old directory with an explicit `ZENTAURI_HOME_DIR`. Never merge two identities. Check the original CA fingerprint after startup. The old 1.4.0 control volume only carried a socket. Inspect it and confirm it is unused before removing it.
 
 When upgrading from 1.4.0, record the CA fingerprint and back up the private directory. Stop the old project using its original Compose file and remove its stopped `home` service with `docker compose rm -f home`. Before starting the new project, copy any existing `identity/settings.json` into `control/settings.json` below the same private directory. Use a root-owned directory with mode `0700` and file mode `0600`. Keep `identity/issuer.pem` in place. The previous release kept the server certificate in temporary storage, so a new leaf can be issued under the existing CA. Verify the fingerprint after startup.
 
@@ -125,7 +125,7 @@ docker compose stop zentauri
 docker run --rm --pull=never --network none --read-only \
   --mount "type=volume,source=$volume,target=/old,readonly" \
   --mount type=bind,source=/srv/zentauri,target=/new \
-  --entrypoint /bin/sh zentauri:1.7.0 -ec '
+  --entrypoint /bin/sh zentauri:6.0.0 -ec '
     test -z "$(ls -A /new)"
     test -s /old/access.json || test -s /old/setup-token
     test ! -L /old/games && test ! -e /old/games || exit 1
@@ -173,8 +173,8 @@ For the opt-in commands below, use an isolated Linux Docker host with a local de
 cargo test --locked --all-features api_tests::live_inventory -- --ignored --exact
 ZENTAURI_REQUIRE_LIMITS=1 ZENTAURI_RESTRICT_COMPOSE=1 ZENTAURI_REGISTRIES=docker.io \
   cargo test --locked --all-features live_stack::compose_lifecycle -- --ignored --exact
-python3 -B scripts/test_docker.py zentauri:1.7.0
-python3 -B scripts/test_external.py zentauri:1.7.0
+python3 -B scripts/test_docker.py zentauri:6.0.0
+python3 -B scripts/test_external.py zentauri:6.0.0
 ```
 
 The external workload check creates its own containers using Docker and Compose before launching a test instance. It checks assignment, restart persistence, undo, service actions and optional file import. It uses unique project and volume names. Run the tests sequentially to avoid inventory changes during measurements.

@@ -8,7 +8,19 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=dist");
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("dist");
-    let mut files = vec![root.join("index.html"), root.join("mark.svg")];
+    let mut files: Vec<_> = [
+        "index.html",
+        "mark.svg",
+        "manifest.webmanifest",
+        "sw.js",
+        "app-icon-180.png",
+        "app-icon-192.png",
+        "app-icon-512.png",
+        "app-maskable-512.png",
+    ]
+    .iter()
+    .map(|name| root.join(name))
+    .collect();
     let assets =
         fs::read_dir(root.join("assets")).expect("Run pnpm build before bundling the web UI");
     for entry in assets {
@@ -25,6 +37,8 @@ fn main() {
             Some("js") => "text/javascript; charset=utf-8",
             Some("css") => "text/css; charset=utf-8",
             Some("svg") => "image/svg+xml",
+            Some("png") => "image/png",
+            Some("webmanifest") => "application/manifest+json",
             Some("woff2") => "font/woff2",
             _ => continue,
         };

@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useState } from 'react'
 import {
   ArrowLeft,
@@ -96,7 +97,7 @@ export function AgentSetup({
                 {['Environment', 'Install agent', 'Verify'].map((title, i) => (
                   <div className={entry || !i ? 'on' : ''} key={title}>
                     <span>{entry && !i ? <Check /> : i + 1}</span>
-                    {title}
+                    {tr(title)}
                   </div>
                 ))}
               </div>

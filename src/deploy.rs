@@ -8,6 +8,7 @@ mod changes;
 mod credentials;
 mod delegated;
 mod git_inputs;
+mod guarded;
 mod image_poll;
 mod migration;
 mod prepared;
@@ -316,6 +317,31 @@ fn remote_git(repo: &str, records: &[GitCredential]) -> Result<(Command, Draft)>
     Ok((cmd, guard))
 }
 
+// Ask Compose to resolve relative paths and variables before matching protected mounts.
+async fn verify_storage(context: &str, cmd: &mut Prepared) -> Result<()> {
+    if !crate::resilience::enabled(context) {
+        return Ok(());
+    }
+    let err = "Unable to resolve Compose storage paths.";
+    let bytes = execute(
+        cmd.args(["config", "--format", "json"]),
+        Duration::from_secs(30),
+        8 * 1024 * 1024,
+        err,
+    )
+    .await?;
+    let model: Value = serde_json::from_slice(&bytes).map_err(|_| err)?;
+    let paths = model["services"]
+        .as_object()
+        .ok_or(err)?
+        .values()
+        .flat_map(|service| service["volumes"].as_array().into_iter().flatten())
+        .filter(|m| m["type"] == "bind")
+        .filter_map(|m| m["source"].as_str())
+        .collect::<Vec<_>>();
+    crate::resilience::verify(context, &json!({"paths":paths})).await
+}
+
 // Bound both time and output. A failed operation may leave files in the
 // checkout, so explicitly kill and reap the direct child before returning.
 async fn execute(
@@ -440,6 +466,8 @@ struct Source {
     stable_paths: bool,
     #[serde(rename = "imageUpdates")]
     image_updates: bool,
+    #[serde(rename = "safeUpdate")]
+    safe_update: bool,
     interval: u32,
     window: String,
 }
@@ -468,6 +496,7 @@ impl Source {
                     editor.window = source.window;
                     editor.force = source.force;
                 }
+                editor.safe_update = source.safe_update;
                 editor.pull = source.pull;
                 editor.registry_account = source.registry_account;
                 Ok(editor)
@@ -480,6 +509,7 @@ impl Source {
                     source.file = "compose.yaml".into();
                 }
                 source.image_updates = false;
+                source.safe_update = false;
                 source.configure_git_inputs(args)?;
                 source.validate_files()?;
                 in_window(&source.window, 0)?;
@@ -1083,6 +1113,7 @@ impl Deploy {
         }
         crate::progress::phase("Validating Compose and storage");
         revision.settings.check_policy()?;
+        verify_storage(&p.context, &mut p.compose(&self.root, &revision)?).await?;
         p.check_binds(&self.root, &revision).await?;
         let mut validation = p.compose(&self.root, &revision)?;
         validate_compose(&mut validation, &self.policy).await?;
@@ -1165,7 +1196,34 @@ impl Deploy {
         if auto {
             revision.settings.allowed()?;
         }
+        let mut restore = guarded::prepare(self, &p, &revision, &live, &mut compose).await?;
+        let members: Vec<_> = live
+            .iter()
+            .map(|m| (m.id.as_str(), m.name.as_str()))
+            .collect();
+        if crate::storage::game::before_deploy(
+            self.root.parent().ok_or(STORAGE)?,
+            &p.context,
+            &members,
+        )
+        .await?
+            && review::members(&p, true).await? != live
+        {
+            return Err("The project changed during its game backup. Refresh and retry.".into());
+        }
         app_storage::create(self.root.parent().ok_or(STORAGE)?, &p.name, &storage)?;
+        if initial
+            && let Some(("save", args)) = submitted
+            && args.get("review").is_some()
+        {
+            crate::storage::game::prepare_folder(
+                self.root.parent().ok_or(STORAGE)?,
+                &p.context,
+                &p.name,
+                args,
+            )
+            .await?;
+        }
         p.checked = Timestamp::now().as_second();
         p.pending = Some(revision.clone());
         p.message.clear();
@@ -1182,6 +1240,19 @@ impl Deploy {
         )
         .await;
         p.checked = Timestamp::now().as_second();
+        if result.is_err()
+            && let Some(previous) = restore.as_mut()
+        {
+            let message = if previous.restore(&p).await.is_ok() {
+                p.pending = None;
+                "Update failed. Previous images and configuration restored. Persistent data was not reverted."
+            } else {
+                "Update and automatic rollback failed. Review the saved revision, container logs and data backups before retrying."
+            };
+            p.message = message.into();
+            self.save(&p)?;
+            return Err(message.into());
+        }
         crate::progress::phase("Saving stack revision");
         match &result {
             Ok(()) => {
@@ -1437,6 +1508,7 @@ impl Deploy {
                         || !settings.local_files.is_empty()
                         || old.stable_paths != settings.stable_paths
                         || old.pull != settings.pull
+                        || old.safe_update != settings.safe_update
                         || old.repository != settings.repository
                         || old.branch != settings.branch
                         || old.tag != settings.tag

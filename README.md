@@ -1,12 +1,12 @@
 # Zentauri
 
-Manage Docker containers, Compose stacks and game servers from a self-hosted web interface. A Rust and Axum controller serves the English React interface and API and uses the Docker CLI. The Linux Compose project includes a companion for optional home network access. Embedded SQLite stores the activity timeline. Files on the host hold the rest of the application state.
+Manage Docker containers, Compose stacks and game servers from a self-hosted web interface. A Rust and Axum controller serves the React interface (English with optional German translations) and API and uses the Docker CLI. The Linux Compose project includes a companion for optional home network access. Embedded SQLite stores the activity timeline. Files on the host hold the rest of the application state.
 
 [Setup tutorial](docs/setup.md) · [Install from GitHub](#install-from-github) · [Build from source](#run-with-docker-compose) · [Test coverage](docs/testing.md) · [Operations](docs/operations.md) · [Backup and recovery](docs/backup.md)
 
 ## Install from GitHub
 
-**Zentauri 1.7.0** runs on Linux x86-64 with Docker Engine and Compose v2. The [interactive installer](install.sh) downloads the stable controller from GHCR. Start in an interactive terminal on a fresh host.
+Zentauri runs on Linux x86-64 with Docker Engine and Compose v2. The [interactive installer](install.sh) downloads the latest published stable controller from GHCR. To use the exact version in this checkout, [build from source](#run-with-docker-compose). Start in an interactive terminal on a fresh host.
 
 ```bash
 curl -fsSL https://github.com/SatsuyaSystems/Zentauri/releases/latest/download/install.sh | bash
@@ -25,7 +25,7 @@ Configuration lives in `~/.config/zentauri` and persistent state in `/srv/zentau
 - Track [external containers and stacks](docs/external.md) without recreating them. Review a Compose change before deploying it.
 - [Install common apps](docs/stack-v1.md#install-an-app-in-one-click) in one click, including MongoDB, PostgreSQL and Nginx.
 - [Move a container](docs/external.md#move-a-container-to-a-stack) into a managed Compose stack or transfer it between eligible stacks.
-- Create [game servers](#host-a-game) from seven presets. Browse game files and schedule backups for each persistent world.
+- Create [game servers](#host-a-game) from fifteen presets. Browse game files and schedule backups for each persistent world.
 - Manage access for users and teams, inspect changes in the audit log and apply deployment policies.
 - Connect a phone or laptop over [home network HTTPS](docs/https.md#home-network-access) with a local name and a QR code.
 - Open **Help & docs** in the sidebar for the searchable offline manual.
@@ -73,7 +73,7 @@ docker compose up --no-build -d --wait
 docker compose exec -T zentauri cat /data/setup-token
 ```
 
-The local release script requires Python 3.11+ and Buildx. It prepares the controller and matching agent tag without starting an agent. For a controller-only build use `docker compose build`. Skip the build if the required images for `zentauri:1.7.0` are already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The controller's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
+The local release script requires Python 3.11+ and Buildx. It prepares the controller and matching agent tag without starting an agent. For a controller-only build use `docker compose build`. Skip the build if the required images for `zentauri:6.0.0` are already on this Docker host. Open [Zentauri](http://127.0.0.1:7878), select **Connect Docker** and complete setup. The controller's Docker configuration at `/data/docker` lives on the host at `/srv/zentauri/docker`. Add remote contexts there as needed. The host directory persists after `docker compose down`.
 
 **Access to the Docker socket grants extensive control of the host.** The controller and its temporary self-update helper use this socket. Fresh installs run only the controller. Saving an enabled home network creates a protected `home` container using Linux host networking. Saving **Disabled** removes it and preserves settings and certificates. Keep the controller private. Never expose the Docker daemon on an unauthenticated TCP port. Use trusted administrators, reviewed repositories and separate engines for workloads that require isolation. Follow the [Docker daemon security guidance](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
 
@@ -102,7 +102,46 @@ For a dedicated HTTPS gateway and an optional OIDC sign-in page, follow the [HTT
 
 Use **Environments → Add environment** to link one Docker host to this controller with mutual TLS. Build the dedicated Rust image with `python3 scripts/build_release.py --agent-only`. The agent pins the controller certificate at installation and persists its identity in `/srv/zentauri/agent` on the target. Restrict its port to the controller. Read the [agent guide](docs/monitoring.md#connect-a-docker-host-with-zentauri-agent) before installation or replacement.
 
-## Local tools in 1.7.0
+## Local tools in 6.0.0
+
+Open **Settings → Workspace preferences** to switch between the full sidebar and everyday pages. The new tools require an unrestricted administrator on the packaged local controller. Scheduled removals, host actions, on-demand listeners and local model integration require separate setup. See [the setup tutorial](docs/setup.md) for a fresh install or offline recovery.
+
+- [Everyday controls](docs/workspace-6.md) — Reorder columns, select ranges, adjust contrast and set keyboard shortcuts.
+- [Storage cleaner](docs/cleaner.md) — Measure folders, pin images and keep a chosen number of versions.
+- [Visual Compose builder](docs/visual-compose.md) — Connect services, check ports and edit bind mounts in a shared draft.
+- [Wake on demand and Game lab](docs/runtime6.md) — Start services on demand and manage game files, players and backups.
+- [Database Center and Migration Center](docs/data6.md) — Browse local databases, recover a table or transfer app data.
+- [Monitoring Pro, Update lab and Homelab](docs/infra6.md) — Review metrics, test releases and plan host operations.
+- [Local assistant and extensions](docs/assistant.md) — Convert commands, opt into a local model and create cards.
+- [Zentauri Home](docs/home-5.md) — Share a curated app portal, synchronize a dashboard and publish status pages.
+- [Application Center](docs/applications.md) — Find all services, storage, launch addresses and logs for an app.
+- [Storage protection and recovery](docs/resilience.md) — Verify drive identities, move an app, rehearse a restore and approve repairs.
+- [Player access and game tools](docs/players.md) — Share a server, review requests and compare modpacks.
+- [Network Center](docs/network-center.md) — Check live connections, reserve a port and configure local HTTPS.
+- [Automation Studio](docs/automation-studio.md) — Design, simulate and review a workflow with conditions and failure branches.
+- [Security Center](docs/security-5.md) — Set up TOTP, review access, grant temporary privileges and rotate credentials.
+- [Host Manager](docs/host-manager.md) — Preview operating profiles, share a CPU budget and collect host readings.
+- [Marketplace](docs/marketplace.md) — Review a multi-service bundle or verify a signed app catalog.
+- [Controller data and SQLite](docs/state-lab.md) — Understand storage locations and rehearse a migration on a private copy.
+
+### Related guides
+
+- [Home and workspace tools](docs/workspace-4.md) — Set up Home, compare containers, edit live limits and diagnose connections.
+- [Game Center](docs/game-center.md) — Plan a game server, manage worlds and grant temporary access.
+- [App Store Pro](docs/store-pro.md) — Plan groups, review catalog updates and manage database accounts.
+- [Sessions, passkeys and secrets](docs/security-center.md) — Review devices, register a passkey, protect sensitive values and set grant expiry.
+- [Files and storage locations](docs/files.md) — Choose a host folder, edit small files and recover previous versions.
+- [Update Lab and recovery](docs/update-lab.md) — Rehearse a change, check readiness and review restore tests.
+
+- [Insights and safe updates](docs/insights.md) covers storage, network connections, common failure causes, usage comparisons and rollback.
+- [Personal workspace](docs/desktop.md) covers the launcher, folders, dashboard widgets, container tabs and docked terminal.
+- [Workbench](docs/workbench.md) imports Docker commands and helps you move storage, review dependencies, check ports, explore logs and set up monitors and automated actions.
+- [Application catalog](docs/app-catalog.md) describes 59 built-in apps, storage choices, dependencies and custom templates.
+- [Incremental archives](docs/archive-center.md) covers encrypted backups, database exports, remote targets and restore tests.
+- [Game server catalog](docs/game-hub.md) covers mod browsing, player statistics, cloning and scheduled commands.
+- [Game server controls](docs/game-servers-2.md) covers Minecraft player access, scheduled restarts, checkpoints and world transfers.
+- [App proxy](docs/sites.md) publishes local web apps over HTTPS with optional DNS and sign-in.
+- [Install the web app](docs/pwa.md) explains home screen and desktop installation.
 
 **App Store → Installed apps → Remove** lists the persistent data and saved revisions that will be erased. Stop and review the exact installation before confirming. Independent backups and Docker images are retained.
 
@@ -135,7 +174,7 @@ The image includes Python 3 and curl for the registry, alert delivery and config
 
 ### Host a game
 
-As a global administrator, open **Tools → Game servers** on a connected Docker host. Choose Minecraft Java or Bedrock from itzg, Factorio, Valheim, Terraria, Satisfactory or Palworld. Pick a unique stack name and keep the default loopback binding for a first local test. Minecraft requires your acceptance of the [Minecraft EULA](https://www.minecraft.net/en-us/eula). Review the generated Compose deployment, confirm it and open the server logs before joining.
+As a global administrator, open **Tools → Game servers** on a connected Docker host. Choose Minecraft Java or Bedrock from itzg, Factorio, Valheim, Terraria, Satisfactory, Palworld, ARK or Enshrouded. Pick a unique stack name and keep the default loopback binding for a first local test. Minecraft requires your acceptance of the [Minecraft EULA](https://www.minecraft.net/en-us/eula). Review the generated Compose deployment, confirm it and open the server logs before joining.
 
 Under **Game data**, the standard **Host folder** is `/srv/zentauri/games/<server-name>` on the Docker host. Change **Host path** to use a dedicated directory on another drive, or choose **Docker volume** for a fresh named volume. Restricted Compose environments use Docker volumes. Check the source path before confirming. A game server can modify existing files in its folder.
 

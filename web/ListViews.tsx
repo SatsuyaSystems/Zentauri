@@ -1,3 +1,5 @@
+import { ColumnRow, MoveHint, useRange } from './Workspace6'
+import { tr } from './locale'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Star, SlidersHorizontal } from 'lucide-react'
 import type { Snapshot } from './model'
@@ -15,13 +17,29 @@ export function usePreference<T>(name: string, fallback: T) {
   const [value, set] = useState<T>(load)
   useEffect(() => {
     set(load())
+    const sync = (e: Event) => {
+      if ((e as CustomEvent).detail === key) set(load())
+    }
+    window.addEventListener('z-preference', sync)
+    return () => window.removeEventListener('z-preference', sync)
   }, [key])
   return [
     value,
     (v: T) => {
       set(v)
       try {
-        localStorage.setItem(key, JSON.stringify(v))
+        const before = localStorage.getItem(key)
+        const after = JSON.stringify(v)
+        localStorage.setItem(key, after)
+        const label = name.endsWith(':nav4')
+          ? 'Restore the previous sidebar layout'
+          : name.endsWith(':dashboard:widgets')
+            ? 'Restore the previous dashboard layout'
+            : name.endsWith(':favorites')
+              ? 'Restore previous favorites'
+              : ''
+        if (label && before !== after)
+          window.dispatchEvent(new CustomEvent('z-undo', { detail: { key, before, after, label } }))
       } catch {}
     },
   ] as const
@@ -72,7 +90,7 @@ export function Preferences({
         {columns.map((k) => (
           <label key={k}>
             <input type="checkbox" checked={!hidden.includes(k)} onChange={() => change(toggle(hidden, k))} />
-            {k}
+            {tr(k)}
           </label>
         ))}
         <button
@@ -108,12 +126,15 @@ export function ResourceList({
   refresh: () => void
   prefs: string
 }) {
-  const [sort, order] = usePreference(prefs + 'sort', 0),
+  const [sort, setSortColumn] = usePreference(prefs + 'sort', 0),
     [desc, reverse] = usePreference(prefs + 'desc', false)
   const [dense, setDense] = usePreference(prefs + 'compact', false),
     [hidden, hide] = usePreference<string[]>(prefs + 'columns', [])
   const [pins, pin] = usePreference<string[]>(prefs + 'pins', [])
   const [only, unused] = usePreference(prefs + 'unused', false)
+  const [order, setOrder] = usePreference<number[]>(prefs + 'column-order', [])
+  const range = useRange()
+  const arrange = { order, setOrder, fixed: 1 }
   const [picked, pick] = useState<string[]>([]),
     [review, ask] = useState(false),
     [word, enter] = useState('')
@@ -205,6 +226,7 @@ export function ResourceList({
   return (
     <>
       <Preferences columns={head.slice(1, -1)} hidden={hidden} change={hide} dense={dense} compact={setDense}>
+        <MoveHint reset={() => setOrder([])} />
         <div className="row tools">
           {multi && (
             <label>
@@ -268,7 +290,7 @@ export function ResourceList({
           {review && (
             <>
               <p>
-                Removing {page.toLowerCase()} is permanent.{' '}
+                Removing {tr(page.toLowerCase())} is permanent.{' '}
                 {volumes ? 'All files in these volumes will be lost.' : ''}
               </p>
               <ul>
@@ -318,44 +340,54 @@ export function ResourceList({
           }
         >
           <thead>
-            <tr>
+            <ColumnRow header {...arrange}>
               {head.map(
                 (h, i) =>
                   col(h) && (
                     <th key={h} aria-sort={sort === i ? (desc ? 'descending' : 'ascending') : 'none'}>
                       {h === 'Actions' || (page === 'Stacks' && i > 0) ? (
-                        h
+                        tr(h)
                       ) : (
                         <button
                           className="sort"
                           onClick={() => {
                             reverse(sort === i && !desc)
-                            order(i)
+                            setSortColumn(i)
                             paginate(0)
                           }}
                         >
-                          {h}
+                          {tr(h)}
                           {i === sort ? (desc ? ' ↓' : ' ↑') : ''}
                         </button>
                       )}
                     </th>
                   ),
               )}
-            </tr>
+            </ColumnRow>
           </thead>
           <tbody>
             {shown.map(({ name, cells, key, removable, inUse }) => (
-              <tr key={key}>
+              <ColumnRow
+                {...arrange}
+                key={key}
+                onContextMenu={(e) => {
+                  const action = e.currentTarget.querySelector<HTMLButtonElement>('button[popovertarget]')
+                  if (action) {
+                    e.preventDefault()
+                    action.click()
+                  }
+                }}
+              >
                 {cells.map(
                   (v, j) =>
                     col(head[j]) && (
-                      <td key={j} data-label={head[j]}>
+                      <td key={j} data-label={tr(head[j])}>
                         {!j ? (
                           <div className="list-name">
                             {multi && (
                               <input
                                 type="checkbox"
-                                aria-label={'Select ' + name}
+                                aria-label={tr('Select') + ' ' + name}
                                 title={
                                   removable
                                     ? 'Select for removal'
@@ -365,7 +397,16 @@ export function ResourceList({
                                 }
                                 disabled={!removable || busy || review}
                                 checked={picked.includes(key)}
-                                onChange={() => pick(toggle(picked, key))}
+                                onChange={(e) =>
+                                  pick(
+                                    range(
+                                      e.nativeEvent,
+                                      key,
+                                      shown.filter((r) => r.removable).map((r) => r.key),
+                                      picked,
+                                    ),
+                                  )
+                                }
                               />
                             )}
                             <Favorite
@@ -390,11 +431,11 @@ export function ResourceList({
                       </td>
                     ),
                 )}
-              </tr>
+              </ColumnRow>
             ))}
           </tbody>
         </table>
-        {!shown.length && <p className="pad muted">No matching {page.toLowerCase()}.</p>}
+        {!shown.length && <p className="pad muted">No matching {tr(page.toLowerCase())}.</p>}
       </div>
       {prepared.length > size && (
         <div className="row tools pad">

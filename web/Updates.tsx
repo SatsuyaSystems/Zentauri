@@ -1,4 +1,4 @@
-import { localImage, reference, tagged } from './imageReferences'
+import { imageChange, localImage, reference, tagged } from './imageReferences'
 import { resourceHash } from './resourceRoutes'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -15,6 +15,7 @@ import {
 import type { Call, Open } from './Resources'
 import { ago, formatDate, now, type Container, type Snapshot } from './model'
 import { AppIcon, Empty, IconButton, SearchBox, Select, Status } from './ui'
+import { UpdateLab } from './UpdateLab'
 import { ControllerUpdate } from './ControllerUpdate'
 import './updates.css'
 
@@ -119,13 +120,10 @@ export function Updates({ data, call, open, demo, advanced, controller }: Props)
   )
   const checks = new Map([...local].map((tag) => [reference(tag), results.checks[tag]]))
   const sources = useMemo(() => new Map(data.containers.map((c) => [c.id, localImage(c, data)])), [data])
-  const moved = (c: Container) => {
-    const current = sources.get(c.id)
-    return !!current && !!c.imageId && c.imageId !== current.id
-  }
+  const changeFor = (c: Container) => imageChange(c, sources.get(c.id)?.id)
   const candidates = data.containers
     .filter(eligible)
-    .filter((c) => !changedOnly || checks.get(reference(c.imageRef || c.image))?.update || moved(c))
+    .filter((c) => !changedOnly || checks.get(reference(c.imageRef || c.image))?.update || changeFor(c))
   const ids = candidates.filter((c) => chosen.includes(c.id)).map((c) => c.id)
   const running = results.hours > 0
   const colors: Record<string, string> = { Changed: 'info', Current: 'good', Failed: 'bad', Unchecked: '' }
@@ -200,25 +198,25 @@ export function Updates({ data, call, open, demo, advanced, controller }: Props)
   return (
     <div className="col update-center">
       {controller && <ControllerUpdate call={call} />}
+      {controller&&advanced&&!demo&&<UpdateLab call={call} data={data}/>}
       {demo && (
         <p className="notice">
           Demo checks are simulated. Connect Docker to schedule registry comparisons and update containers.
         </p>
       )}
-      <details className="panel version-report" open={!!requested || data.containers.some((c) => moved(c))}>
+      <details
+        className="panel version-report"
+        open={!!requested || relevant.some((c) => changeFor(c)?.kind === 'warn')}
+      >
         <summary>Container versions · {relevant.length}</summary>
-        <p>
+        <div className="version-caption">
+          <span>Pulling an image changes the local tag. Running containers keep their original image.</span>
           {requested && (
-            <>
-              <a className="action-link" href="#/update-center">
-                Show all containers
-              </a>{' '}
-              ·{' '}
-            </>
+            <a className="action-link" href="#/update-center">
+              Show all containers
+            </a>
           )}
-          Compare container and local image IDs. Registry checks compare tag digests separately. A pull only
-          updates the local image.
-        </p>
+        </div>
         <div className="table-wrap">
           <table>
             <thead>
@@ -232,7 +230,7 @@ export function Updates({ data, call, open, demo, advanced, controller }: Props)
               {relevant.map((c) => {
                 const local = sources.get(c.id),
                   check = checks.get(reference(c.imageRef || c.image)),
-                  mismatch = !!c.imageId && !!local && c.imageId !== local.id
+                  change = changeFor(c)
                 return (
                   <tr key={c.id}>
                     <td>
@@ -246,22 +244,33 @@ export function Updates({ data, call, open, demo, advanced, controller }: Props)
                       {check?.remote ? digest(check.remote) : status(check)}
                     </td>
                     <td>
-                      {mismatch ? (
-                        <span className="pill warn">Recreate required</span>
-                      ) : !local || !c.imageId ? (
-                        'Unknown'
-                      ) : check?.update ? (
-                        'Tag changed'
-                      ) : (
-                        'Matches local'
-                      )}
-                      {c.stack ? (
-                        <a className="action-link" href={resourceHash({ op: 'stack', name: c.stack })}>
-                          Manage stack
-                        </a>
-                      ) : mismatch && eligible(c) && advanced ? (
-                        <button onClick={() => open({ op: 'workload.edit', container: c })}>Review</button>
-                      ) : null}
+                      <div className="version-actions">
+                        {change ? (
+                          <span className={'pill ' + change.kind} title={change.note}>
+                            {change.text}
+                          </span>
+                        ) : !local || !c.imageId ? (
+                          'Unknown'
+                        ) : check?.update ? (
+                          'Tag changed'
+                        ) : (
+                          'Matches local'
+                        )}
+                        {c.protected ? (
+                          change &&
+                          c.service === 'zentauri' && (
+                            <a className="action-link" href="#/docs/updates">
+                              Update guide
+                            </a>
+                          )
+                        ) : c.stack ? (
+                          <a className="action-link" href={resourceHash({ op: 'stack', name: c.stack })}>
+                            Manage stack
+                          </a>
+                        ) : change && eligible(c) && advanced ? (
+                          <button onClick={() => open({ op: 'workload.edit', container: c })}>Review</button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 )

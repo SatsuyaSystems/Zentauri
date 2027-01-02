@@ -32,9 +32,9 @@ def exercise(work, custom, published):
     # fixture created through Docker instead of invoking sudo in a test.
     script = script.replace("port=7878 secure=", "port=" + port + " secure=")
     script = script.replace("root=(sudo)", 'root=(docker run --rm --pull=never --network=none --mount "type=bind,src='
-                            + str(work) + ',dst=' + str(work) + '" --entrypoint /bin/busybox zentauri:1.7.0)')
+                            + str(work) + ',dst=' + str(work) + '" --entrypoint /bin/busybox zentauri:6.0.0)')
     if not published:
-        script = script.replace(IMAGE, "zentauri:1.7.0").replace('"${preview[@]}" pull', 'docker image inspect "$image" >/dev/null')
+        script = script.replace(IMAGE, "zentauri:6.0.0").replace('"${preview[@]}" pull', 'docker image inspect "$image" >/dev/null')
     (work / "installer").write_text(script)
     env = dict(os.environ, HOME=str(work), NO_COLOR="1",
                DOCKER_CONFIG=os.environ.get("DOCKER_CONFIG", str(Path.home() / ".docker")))
@@ -99,7 +99,7 @@ def exercise(work, custom, published):
         if (work / "data").exists():
             docker("run", "--rm", "--network=none", "--pull=never",
                    "--mount", f"type=bind,src={work},dst=/fixture", "--entrypoint", "python3",
-                   "zentauri:1.7.0", "-IB", "-c", 'import shutil; shutil.rmtree("/fixture/data")')
+                   "zentauri:6.0.0", "-IB", "-c", 'import shutil; shutil.rmtree("/fixture/data")')
 
 
 if __name__ == "__main__":

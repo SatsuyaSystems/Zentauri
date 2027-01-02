@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import tarfile
 import tempfile
 import unittest
@@ -33,16 +34,19 @@ class Recovery(unittest.TestCase):
         r.write(root / "access.lock", b"")
         r.write(root / "access.json", b'{"users":[{"profile":{"admin":true}}]}')
         r.write(root / "audit.json", b'["before"]')
-        with sqlite3.connect(root / "timeline.sqlite3") as db:
+        with closing(sqlite3.connect(root / "timeline.sqlite3")) as db, db:
             db.execute("CREATE TABLE testing(name)")
             db.execute("INSERT INTO testing VALUES ('before')")
+        with closing(sqlite3.connect(root / "capacity.sqlite3")) as db, db:
+            db.execute("CREATE TABLE disk(at integer primary key,free integer,total integer)")
+            db.execute("INSERT INTO disk VALUES (3600,100,200)")
         row = r.item("installation", "zentauri", "Controller")
         host = mock.Mock(items={r.MANAGER: row}, raw={r.MANAGER: {}})
         self.uid = r.capture(host, [r.MANAGER], "Controller")
         (root / "audit.json").write_text('["after"]')
 
     def test_controller_switch_requires_lock_preserves_libraries_and_history(self):
-        for name in ("network", "apps", "games", "docker"):
+        for name in ("network", "apps", "games", "migrations", "docker"):
             (r.ROOT / name).mkdir()
             (r.ROOT / name / "keep").touch()
         with (r.ROOT / "access.lock").open() as lock:
@@ -52,10 +56,12 @@ class Recovery(unittest.TestCase):
         previous = activate_recovery.activate(r.ROOT, self.uid)
         self.assertEqual((previous / "audit.json").read_text(), '["after"]')
         self.assertEqual((r.ROOT / "audit.json").read_text(), '["before"]')
-        for name in ("network", "apps", "games", "docker"):
+        for name in ("network", "apps", "games", "migrations", "docker"):
             self.assertTrue((r.ROOT / name / "keep").is_file())
         self.assertEqual(r.manifest(self.uid)["id"], self.uid)
-        with sqlite3.connect(r.ROOT / "timeline.sqlite3") as db:
+        with closing(sqlite3.connect(r.ROOT / "capacity.sqlite3")) as db, db:
+            self.assertEqual(db.execute("SELECT free FROM disk").fetchone()[0],100)
+        with closing(sqlite3.connect(r.ROOT / "timeline.sqlite3")) as db, db:
             self.assertEqual(db.execute("SELECT * FROM testing").fetchall(), [("before",)])
 
     def test_tamper_fails_before_switch(self):

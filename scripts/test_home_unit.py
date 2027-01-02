@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from discovery import candidates
+from discovery import candidates, discover
 from gateway import Problem
 from home import Controller, valid
 
@@ -42,13 +42,50 @@ class HomeTests(unittest.TestCase):
     def save(self, **args):
         return self.app.action(dict(op="home.save", args=dict(self.config, **args)))
 
+    def test_inventory_lists_virtual_and_disconnected_links_without_auto_trust(self):
+        def link(name, ip, kind, flags=("UP", "LOWER_UP")):
+            return dict(ifname=name, flags=flags, linkinfo={"info_kind": kind}, ifindex=4,
+                        addr_info=[dict(family="inet", local=ip, prefixlen=24, scope="global")])
+        links = [link("br0", "172.20.1.1", "bridge"), link("eth0.20", "10.1.1.1", "vlan"),
+                 link("down0", "10.0.0.1", "veth", ()), link("tun0", "10.5.0.1", "tun"),
+                 link("external", "203.0.113.1", "dummy"), dict(ifname="lo",flags=["LOOPBACK"])]
+        with patch("discovery.direct_id",return_value="1"*32):
+            rows = {r["name"]:r for r in candidates([], links, [], lambda _:None, inventory=True)}
+        self.assertEqual(len(rows),len(links))
+        self.assertEqual({"br0","eth0.20","tun0"}, {k for k,v in rows.items() if v["networkId"]})
+        self.assertEqual("Disconnected", rows["down0"]["reason"])
+        self.assertEqual("Host only", rows["lo"]["reason"])
+        self.assertEqual("Requires private IPv4", rows["external"]["reason"])
+
+    def test_lan_discovery_rechecks_missing_router_by_device(self):
+        name = "enx001122334455"
+        routes = [dict(dst="default",dev=name,gateway="192.168.9.1")]
+        links = [dict(ifname=name, flags=["UP","LOWER_UP"], addr_info=[
+            dict(local="192.168.9.3",prefixlen=24,scope="global",family="inet")])]
+        router = dict(dev=name,dst="192.168.9.1",lladdr="02:10:20:30:40:50",state=["REACHABLE"])
+        wrong = dict(router,dev="wlan0")
+        pending = candidates(routes,links,[wrong], lambda _:False, inventory=True)[0]
+        self.assertEqual("LAN",pending["kind"])
+        self.assertFalse(pending["networkId"])
+        self.assertEqual("Verifying router",pending["reason"])
+        with (patch("discovery.table",side_effect=[routes, [wrong], routes, [router]]),
+              patch("discovery.addresses",return_value=links), patch("discovery.time.sleep"),
+              patch("discovery.resolve_router",return_value=True) as resolve):
+            self.assertTrue(discover()[0]["networkId"])
+            self.assertEqual(name,resolve.call_args.args[0]["name"])
+
+    def test_explicit_scan_rechecks_interfaces(self):
+        self.app.action(dict(op="home.scan",args={}))
+        self.links.assert_called_once()
+        self.assertFalse(self.app.active())
+
     def test_identity_follows_dhcp_but_stops_at_other_router(self):
         key = self.network["networkId"]
         self.assertEqual(key, sample(ip="192.168.9.5")[0]["networkId"])
         self.assertNotEqual(key, sample(router="192.168.9.2")[0]["networkId"])
         self.assertNotEqual(key, sample(mac="02:10:20:30:40:51")[0]["networkId"])
         self.assertFalse(sample(mac=""))
-        self.assertFalse(sample(kind=None))
+        self.assertTrue(sample(kind=None), "virtual adapters are also discoverable")
         self.assertFalse(sample(ip="100.64.10.2", router="100.64.10.1"))
         self.assertFalse(sample(flags=("UP",)))
 

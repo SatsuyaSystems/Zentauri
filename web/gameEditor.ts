@@ -1,6 +1,7 @@
 import type { Container, Details, Snapshot } from './model.ts'
 import {
   defaults,
+  newGamePassword,
   gameRequest,
   games,
   javaServers,
@@ -29,6 +30,26 @@ export interface GameStatus {
   running: boolean
   writable: boolean
   archives: GameArchive[]
+  alerts?: { joins: boolean } | null
+  commands?: {
+    id: string
+    text: string
+    minutes: number
+    announcement: boolean
+    last?: number
+    next: number
+    error?: string
+  }[]
+  maintenance?: {
+    hours: number
+    notice: number
+    backup: boolean
+    beforeDeploy: boolean
+    next: number
+    last?: number
+    announced?: string
+    error?: string
+  } | null
   schedule?: { hours: number; keep: number; next: number; last: number; error: string } | null
 }
 export type GameProject = Details & {
@@ -44,6 +65,7 @@ export type GameProject = Details & {
 }
 export type EditGame = {
   c: Container
+  storageKey?: string
   draft: Draft
   volume: string
   revision: string
@@ -63,12 +85,48 @@ export function availableForEdit(data: Snapshot, c: Container) {
   }
 }
 
+export function copySettings(source: Draft, data: Snapshot, restricted = false): Draft {
+  const fresh = defaults(source.game, data, restricted)
+  return {
+    ...source,
+    name: fresh.name,
+    port: fresh.port,
+    auxiliary: fresh.auxiliary,
+    udp: fresh.udp,
+    storage: fresh.storage,
+    folder: null,
+    external: false,
+    ip: '',
+    password: source.password ? newGamePassword() : fresh.password,
+    adminPassword: fresh.adminPassword,
+  }
+}
+
 // The saved Compose revision is the only settings store. Do not copy passwords into metadata.
 // Regenerate and compare the entire file before permitting a guided edit.
 const prefix = '# zentauri-game-v1 '
 export function guidedRequest(draft: Draft, data: Snapshot, volume: string, edit?: EditGame) {
   const request = gameRequest(draft, data, volume)
-  const { password: _password, adminPassword: _admin, ...settings } = draft
+  // Omit empty extensions so older presets still round-trip byte for byte.
+  const {
+    password: _password,
+    adminPassword: _admin,
+    pack,
+    packVersion,
+    sleep,
+    addons,
+    npcStream,
+    startupBackups,
+    playerLogging,
+    ...base
+  } = draft
+  const settings = {
+    ...base,
+    ...(pack || packVersion || sleep !== '0' ? { pack, packVersion, sleep } : {}),
+    ...(addons || npcStream || startupBackups || playerLogging
+      ? { addons, npcStream, startupBackups, playerLogging }
+      : {}),
+  }
   const meta = JSON.stringify({ settings, volume: draft.storage === 'volume' ? volume : '' })
   const yaml =
     request.yaml.trimEnd() +
@@ -126,6 +184,13 @@ export function readSettings(
       )
       draft = {
         ...meta.settings,
+        pack: meta.settings.pack ?? '',
+        packVersion: meta.settings.packVersion ?? '',
+        sleep: meta.settings.sleep ?? '0',
+        addons: meta.settings.addons ?? '',
+        npcStream: meta.settings.npcStream ?? '',
+        startupBackups: meta.settings.startupBackups ?? '',
+        playerLogging: meta.settings.playerLogging ?? false,
         password: readGamePassword(p.yaml),
         adminPassword: readGameAdminPassword(p.yaml),
       }
@@ -153,6 +218,7 @@ export function readSettings(
     const { imageUpdates, credential, registryAccount, stablePaths, force, pull } = p
     return {
       c,
+      storageKey: status.key,
       draft,
       volume,
       revision,

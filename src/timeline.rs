@@ -132,3 +132,92 @@ mod tests {
         );
     }
 }
+
+fn disk_db(root: &Path) -> Result<Connection> {
+    let db = connect(root)?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS disk_samples(id TEXT NOT NULL,at INTEGER NOT NULL,writable INTEGER NOT NULL,PRIMARY KEY(id,at)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS disk_expiry ON disk_samples(at);
+        CREATE TABLE IF NOT EXISTS disk_schedule(single INTEGER PRIMARY KEY CHECK(single=1),enabled INTEGER NOT NULL,last INTEGER NOT NULL);
+        INSERT OR IGNORE INTO disk_schedule VALUES(1,0,0);")?;
+    Ok(db)
+}
+pub fn sampling(root: &Path, enabled: Option<bool>) -> Result<(bool, i64)> {
+    let db = disk_db(root)?;
+    if let Some(value) = enabled {
+        db.execute("UPDATE disk_schedule SET enabled=?1", [value])?;
+    }
+    db.query_row("SELECT enabled,last FROM disk_schedule", [], |r| {
+        Ok((r.get(0)?, r.get(1)?))
+    })
+}
+pub fn disk_sample(root: &Path, data: &Value, now: i64) -> Result<bool> {
+    let mut db = disk_db(root)?;
+    let tx = db.transaction()?;
+    tx.execute(
+        "DELETE FROM disk_samples WHERE at<?1 OR at>?2",
+        [now - MONTH, now + 300],
+    )?;
+    for row in data["rows"].as_array().into_iter().flatten() {
+        let id = crate::field(row, "id");
+        if crate::engine::full_id(id)
+            && let Some(n) = row["writable"].as_i64().filter(|&n| n >= 0)
+        {
+            tx.execute(
+                "INSERT OR REPLACE INTO disk_samples VALUES(?1,?2,?3)",
+                params![id, now / 60 * 60, n],
+            )?;
+        }
+    }
+    tx.execute("UPDATE disk_schedule SET last=?1", [now])?;
+    let enabled = tx.query_row("SELECT enabled FROM disk_schedule", [], |r| r.get(0))?;
+    tx.commit()?;
+    Ok(enabled)
+}
+
+pub fn comparison(root: &Path, id: &str, days: i64, now: i64) -> Result<Value> {
+    let db = disk_db(root)?;
+    let span = match days {
+        0 => 3600,
+        1 => 86400,
+        7 => 604800,
+        _ => 14 * 86400,
+    };
+    let start = now - span * 2;
+    let mut q = db.prepare(
+        "SELECT at,writable FROM disk_samples WHERE id=?1 AND at>?2 AND at<=?3 ORDER BY at",
+    )?;
+    let disk = q
+        .query_map(params![id, start, now], |r| {
+            Ok(json!({"time":r.get::<_,i64>(0)?,"bytes":r.get::<_,i64>(1)?}))
+        })?
+        .collect::<Result<Vec<_>>>()?;
+    let summary = |end: i64| -> Result<Value> {
+        db.query_row("WITH windowed AS (SELECT cpu,ram,rx,tx,lag(rx) OVER (ORDER BY at) prev_rx,lag(tx) OVER (ORDER BY at) prev_tx FROM samples WHERE ctx='default' AND id=?1 AND at>?2 AND at<=?3)
+        SELECT count(cpu),avg(cpu),max(ram),sum(max(0,rx-prev_rx)),sum(max(0,tx-prev_tx)) FROM windowed",params![id,end-span,end],|r|Ok(json!({
+            "samples":r.get::<_,i64>(0)?, "cpu":r.get::<_,Option<f64>>(1)?, "memory":r.get::<_,Option<i64>>(2)?,
+            "rx":r.get::<_,Option<i64>>(3)?, "tx":r.get::<_,Option<i64>>(4)?
+        })))
+    };
+    let points = history(root, "default", id, days, now)?;
+    Ok(
+        json!({"disk":disk,"span":span,"end":now,"previous":summary(now-span)?,"current":summary(now)?,"points":points["points"]}),
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn compares_equal_windows_without_reset_spikes() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = "c".repeat(64);
+    for (time, rx) in [(120, 50), (240, 80), (4000, 90), (4200, 3), (4300, 15)] {
+        record(dir.path(),"default",&json!({"containers":[{"id":id,"metricsAvailable":true,"cpu":3.0,"rx":rx,"state":"running"}]}),time).unwrap();
+    }
+    assert_eq!(sampling(dir.path(), None).unwrap(), (false, 0));
+    sampling(dir.path(), Some(true)).unwrap();
+    assert!(disk_sample(dir.path(), &json!({"rows":[{"id":id,"writable":12}]}), 4350).unwrap());
+    let c = comparison(dir.path(), &id, 0, 7200).unwrap();
+    assert_eq!(c["previous"]["rx"], 30);
+    assert_eq!(c["current"]["rx"], 12);
+    assert_eq!(c["disk"][0]["bytes"], 12);
+    assert_eq!(c["current"]["tx"], Value::Null);
+}

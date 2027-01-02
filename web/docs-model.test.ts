@@ -139,3 +139,35 @@ test('full text, short names and settings lead to the relevant guides', () => {
   assert.deepEqual(findTopics(topics, '     '), [])
   assert.deepEqual(findTopics(topics, '[+(*?!'), [])
 })
+
+test('release guide version and current 6.0 manual follow the controller package', () => {
+  const version = JSON.parse(load('../package.json')).version
+  assert.equal(topics.find((t) => t.id === 'release')?.title, 'Version ' + version)
+  assert.ok(load('docs-guides.md').includes('## What to explore in ' + version))
+  for (const topic of [
+    'workspace-6',
+    'cleaner',
+    'visual-compose',
+    'runtime6',
+    'data6',
+    'infra6',
+    'assistant',
+    'applications',
+    'home-5',
+    'resilience',
+    'security-5',
+    'host-manager',
+    'network-center',
+    'players',
+    'automation-studio',
+    'marketplace',
+    'state-lab',
+    'workspace-4',
+    'files',
+    'security-center',
+    'game-center',
+    'store-pro',
+    'update-lab',
+  ])
+    assert.ok(routeIds.has(topic))
+})

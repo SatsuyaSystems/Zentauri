@@ -4,6 +4,195 @@ Zentauri's main integration target is **one Linux host running Docker Engine and
 
 Use the release results to see what ran and the [developer commands](#reproduce-the-checks) to repeat individual checks. A test script in the repository describes a scenario. Only a recorded run establishes a result for a particular build.
 
+## 6.0.0 local integration
+
+[Release verification](verification.md#600) lists the boundaries of each check. This release combines 5.0.1 through 6.0.0 on one Linux Docker Engine. These are local results with sample data. No production workloads are required.
+
+- The final build passed 213 Rust tests plus two Docker-dependent tests for inventory and Compose, Clippy, TypeScript checking, 129 browser-independent web tests and production bundling. Seventeen additional Python tests covered the game, database and infrastructure helpers. The unchanged agent was checked with mutual TLS and refused unrelated credentials and a second registration.
+- The packaged controller ran in disposable projects. Checks covered default and custom installs, a local registry upgrade from 5.0.0, rollback, external resources, authorization, backups, logs, metrics, home access, CA reuse and removal of the HTTPS companion.
+- Image tests imported uniquely labeled synthetic images, checked pinning and policy revisions and removed a reviewed image. Browser checks include the visual editor, the extension shelf and live Docker change signals. The local model endpoint was simulated. No real model was downloaded.
+- Game checks use HTTP fixtures, synthetic Minecraft handshakes and RCON, and isolated world files. Database tests used PostgreSQL 16, MariaDB 11, MySQL 8.4, MongoDB 8 and Redis 7. The migration tests staged an encrypted application under a different installation key and ran the offline installer using a disposable recovery repository.
+- Profile tests paused and resumed a test container on separate scheduler passes. Two-service rehearsals used isolated local resources. Physical UPS shutdown, USB attachment, remote shares, Wake-on-LAN, live multiplayer and production proxy traffic require separate checks. No multi-host cluster or long-duration retention test was run.
+
+### Installed controller
+
+A separate local 5.0.0 installation was stopped and backed up before replacement. The archive checksum passed. An isolated restore matched the access database and vault marker byte for byte. The installation key stayed outside the configuration archive. The SQLite rehearsal passed twice on a temporary copy. After the upgrade, HTTP and trusted local HTTPS reported 6.0.0, both services became healthy, and the controller used the expected host bind mounts. Chromium verified the login screen at 1440 and 390 CSS pixels without submitting account credentials.
+
+### Repeat the 6.0 checks
+
+Use a disposable local Docker host. The scripts need access to the default Docker socket and can start containers, publish loopback ports and create temporary resources. Cache the test images listed by each script first. Install Playwright with its matching Chromium binary, and Python's pexpect for the installer test. The browser scripts accept PLAYWRIGHT_MODULE when the package is outside the project. Build the matching controller and agent locally before the packaged tests.
+
+```sh
+python3 -B scripts/build_release.py
+node --experimental-strip-types --test --test-isolation=none web/*.test.ts
+python3 -B scripts/test_runtime6.py
+python3 -B scripts/test_data6.py
+python3 -B scripts/test_infra6.py
+python3 -B scripts/test_data6_docker.py zentauri:6.0.0
+python3 -B scripts/test_data6_transfer.py zentauri:6.0.0
+python3 -B scripts/test_data6_install.py
+node scripts/test_six.cjs zentauri:6.0.0
+node scripts/test_runtime6.cjs zentauri:6.0.0
+node scripts/test_data6.cjs zentauri:6.0.0
+node scripts/test_infra6.cjs zentauri:6.0.0
+```
+
+The local upgrade test requires the earlier 5.0.0 image too. It uses a temporary loopback registry. Historical commands below target their corresponding releases.
+
+## 5.0.0 local integration
+
+[Release verification](verification.md#500) lists the milestones. The local scope is a Linux Docker Engine with Compose. The installed controller stays separate from test controllers with temporary accounts. Tests use disposable containers, networks and files. Registry update tests use a short-lived local registry. Browser tests use Chromium.
+
+- Rust tests include live inventory and the Compose lifecycle with an existing Docker socket. TypeScript, web tests and production bundling cover the English interface, app grouping, safe drafts, signed catalogs, templates and documentation routes.
+- Installation and update tests include initial setup, external resources, authorization, encrypted archives, backups, a local 4.0.0 to 5.0.0 update, forced failure and rollback. Agent tests cover mutual TLS and refusal of a second owner.
+- Docker tests use temporary storage to simulate a missing or replaced drive. They check a grouped restore and a rehearsal, plus the failed-health guard on a copied app. Recovery rules use deterministic failure fixtures. Physical SMB and NFS mounts, actual disk loss, a production app cutover and source retirement remain unverified.
+- A simulated Java server exercises the player portal, RCON, CPU policies and both branches of a scheduled idle-game workflow. Other game protocols, Discord and mod services use offline fixtures. No game client, actual game install, Discord service or mod download was required.
+- Local DNS and HTTPS use a temporary upstream and test CA. Network tests cover sockets, a peer handshake and reservation conflicts. A daemon candidate was validated without changing host settings. Real SMART failure, per-process power attribution, arbitrary routers, all GPU models and a live daemon restart remain unverified.
+- All six bundles pass Compose configuration checks. The browser test opens Personal Cloud in the stack editor. A separate custom Nginx template was deployed and reached on loopback using the cached nginx:stable-alpine image. Complete production bring-up of every third-party service, radio hardware, push delivery to a phone, external identity providers, public distribution, real remote clusters and whole-machine disaster recovery remain outside these checks.
+
+### Recorded local checks
+
+The integrated run passed 207 Rust tests plus two Docker-dependent tests, 123 web tests, TypeScript checking, Clippy and the packaged production build. Chromium inspected 81 guides at widths of 320 and 1366 pixels. The user interface regression checks cover the Undo prompt with docked logs open, stale preference changes, recent navigation and restoring container, network and volume drafts. The release series used successive local builds. The final UI changes were checked again against the packaged browser suite for these areas.
+
+Restoring the pre-upgrade controller archive into temporary storage passed a byte comparison. The SQLite tool completed two runs against that offline copy. On a small four-record sample on a temporary filesystem, repeated JSON reads averaged 0.23 ms and SQLite reads 0.10 ms. File copy with verification took 0.46 ms and SQLite insert took 0.33 ms. The two write paths perform different work. These measurements do not support replacing the production data format.
+
+### Repeat the new checks
+
+Use a disposable host or dedicated Docker context with no valuable workloads. The packaged end-to-end tests deliberately use the default local engine. Inspect scripts before running. Set `PLAYWRIGHT_MODULE` to your installed Playwright module if unavailable on the default Node path. Install its Chromium browser first. The five-series tests use a small cached Python image. See individual scripts for fixture requirements.
+
+```sh
+python3 -B scripts/test_state_lab.py
+python3 -B scripts/test_game_pro.py
+python3 -B scripts/test_portal_helper.py
+python3 -B scripts/test_resilience.py
+node scripts/test_everyday.cjs zentauri:5.0.0
+node scripts/test_five.cjs zentauri:5.0.0
+node --experimental-strip-types scripts/test_marketplace.cjs zentauri:5.0.0
+node scripts/test_resilience.cjs zentauri:5.0.0
+node scripts/test_game_pro.cjs zentauri:5.0.0
+ZENTAURI_TEST_GAME_IDLE=1 node scripts/test_game_pro.cjs zentauri:5.0.0
+ZENTAURI_TEST_GAME_IDLE=failure node scripts/test_game_pro.cjs zentauri:5.0.0
+node scripts/test_portal.cjs zentauri:5.0.0
+```
+
+The [SQLite rehearsal](state-lab.md) tests interrupted migration, repeat startup, mismatched snapshots and exact round trips. Existing installations retain their files.
+
+## 4.0.0 local integration
+
+The following checks ran during 4.0 development on one Linux Docker Engine with Compose. They combine packaged controller tests, isolated databases, browser automation and local fixtures. Test accounts and temporary services are independent of existing application data.
+
+| Area | Verified | Limits |
+| --- | --- | --- |
+| Install and update | Default and custom installation, repeat guard, a 3.0.0 to 4.0.0 update through a loopback registry, failure rollback, login and local release packaging. | No public release, remote registry upload or second physical machine. |
+| Workspace | Home links and startup, browser layouts at 320, 390 and 1366 pixels, split logs, live CPU edits for two disposable containers, diagnostics and filtered JSON download. | Browser emulation. No physical phone or live weather request. |
+| Access | Chromium virtual authenticator with user verification, registration, login, rejected replay, removal, session revocation and encrypted secret round trip. Single-use Docker agent binding, mutual TLS and rejection of unrelated certificates. | No physical passkey or independent remote host. |
+| Files | Create, save, stale-write refusal, version history, trash and recovery. Synthetic path, link, size, concurrency and metadata cases. | Not a general-purpose host filesystem manager. External writers should be stopped during editing. |
+| Applications | Host and volume Compose previews, pinned catalog and digest rejection, read-only host YAML review, two-stack browser installation, PostgreSQL and MariaDB user creation, rotation and TCP sign-in. | A preview does not exercise every image. No production database or data migration. |
+| Games | Six new setup forms, settings transfer, temporary access and revocation, simulated Minecraft console, player management, commands, checkpoint and restore guards, Java and Bedrock world ZIP transfers. | No game license accepted, full game launches, real players, Discord delivery or extended restart timer test. |
+| Updates and recovery | Offline clone, scheduling and cancellation, HTTP failure restoring the former container, archive replica, retention preview, staged and file recovery, real PostgreSQL, MariaDB and MongoDB test imports. | No external account, physical NAS, production recovery or undo of writes made to shared data. |
+| Network access | Local HTTPS, hostname and IP, IP change, router mismatch, CA continuity, enable and disable with a temporary controller. | A Docker lab cannot cover every physical adapter or router. |
+
+### Reproduce 4.0.0 checks
+
+Use a disposable Linux Docker host. Review fixture requirements in each script. Browser tests require Playwright and Chromium. The update test needs both controller versions and the local registry image. App and database checks need cached database images. No upload is required.
+
+```bash
+python3 -B scripts/build_release.py
+python3 -B scripts/test_install.py
+python3 -B scripts/test_local_release.py 3.0.0 4.0.0
+python3 -B scripts/test_update_docker.py
+python3 -B scripts/test_docker.py zentauri:4.0.0
+python3 -B scripts/test_external.py zentauri:4.0.0
+python3 -B scripts/test_agent.py zentauri:4.0.0 zentauri-agent:4.0.0
+python3 -B scripts/test_directory.py
+python3 -B scripts/test_game_worlds.py
+python3 -B scripts/test_archive_databases.py zentauri:4.0.0
+node scripts/test_four.cjs zentauri:4.0.0
+node scripts/test_desktop.cjs zentauri:4.0.0
+node scripts/test_game_controls.cjs zentauri:4.0.0
+node scripts/test_app_pro.cjs zentauri:4.0.0
+node scripts/test_app_group.cjs zentauri:4.0.0
+node scripts/test_app_import.cjs zentauri:4.0.0
+node scripts/test_upgrade_lab_ui.cjs zentauri:4.0.0
+node scripts/test_archive_ui.cjs zentauri:4.0.0
+node scripts/test_docs.cjs zentauri:4.0.0
+```
+
+## 3.0.0 local integration
+
+The results below combine local runs during development of 3.0.0. Some tests use deliberately limited fixtures. A preview validates a plan without launching the third-party application. Tests that modify Docker use disposable projects and are intended for a dedicated test host.
+
+| Area | Checked | Limits |
+| --- | --- | --- |
+| Controller and agent | Normal and Custom installer, repeat-install guard, upgrade from 2.0.0 through a loopback registry, authenticated login, backup and failed-image rollback. Single-use pairing, TLS checks, rebind refusal and environment UI. | Local Docker Engine only. No public release, independent remote machine, router changes or third-party identity service. |
+| Docker management | Real exec console, metrics, logs, network and volume lifecycle, Compose, standalone and external stack adoption and detach, drift correction, role boundaries and audit. | Isolated test resources. No deletion of existing application data. |
+| Workbench | HTTP, TCP, ping, restart and weekly samples, active host port, namespace dependency, crash report, disk samples, merged logs with saved filters, Docker command preview, bind-to-volume and volume-to-bind round trips. A real scheduled failure stopped only the selected disposable container. | No real messages to external channels. Connector tests replace transports. No long-term prediction accuracy study or automatic cache pruning on a working host. |
+| Applications | All 59 recipes resolved in three storage modes. 118 packaged deployment previews checked host folders and named volumes. Catalog import, WordPress database selection, Compose editor handoff and responsive layout passed. | No full startup of all 59 images. Shared production databases, release-note HTTP replies and external proxy configuration were not tested live. |
+| Game servers | Disposable Java-compatible fixture with simulated RCON, scheduled commands, player statistics, clone guards, checkpoints, ZIP transfer and settings. Live Modrinth metadata lookup, missing CurseForge key rejection. | No new game license acceptance, actual mod download, paid account, real player connection or full boot of every game. |
+| Archives | Local deduplication, file and staged restore, integrity rejection and isolated controller probe. PostgreSQL, MariaDB and MongoDB exports. Loopback S3, SFTP and SMB targets and a mounted directory representing a NAS. Empty-directory controller preparation. | No third-party cloud account or physical NAS. Logical dumps need a separate application-level restore check. No full machine rebuild. |
+| Workspace | Browser tests covered launcher links and icons, favorites, folders, keyboard navigation, container tabs, English and German switching, dashboard customization and a real docked shell retaining its state across navigation. Help articles were checked at 320 and 1366 pixels. | Browser viewports, not physical phones. English guides and some technical labels remain in English. |
+
+### Reproduce 3.0.0 checks
+
+Use a disposable local Docker host. Build the matching controller and agent with the release script. The installer and upgrade checks need the previous controller image, a local registry image and Compose. Browser scripts use Playwright and Chromium. Inspect the headers of each script for additional fixture images before running it.
+
+```bash
+python3 -B scripts/test_install.py
+python3 -B scripts/test_local_release.py 2.0.0 3.0.0
+python3 -B scripts/test_update_docker.py
+python3 -B scripts/test_agent.py zentauri:3.0.0 zentauri-agent:3.0.0
+python3 -B scripts/test_docker.py zentauri:3.0.0
+python3 -B scripts/test_external.py zentauri:3.0.0
+python3 -B scripts/test_backup.py
+python3 -B scripts/test_recovery_offline.py
+python3 -B scripts/test_connectors.py
+ZENTAURI_TEST_RULE_TIMERS=1 node scripts/test_workbench.cjs zentauri:3.0.0
+node scripts/test_desktop.cjs zentauri:3.0.0
+node scripts/test_app_preview.cjs zentauri:3.0.0
+node scripts/test_app_catalog_ui.cjs zentauri:3.0.0
+node scripts/test_game_controls.cjs zentauri:3.0.0
+node scripts/test_archive_ui.cjs zentauri:3.0.0
+node scripts/test_docs.cjs zentauri:3.0.0
+```
+
+## 2.0.0 local integration
+
+All 183 default Rust tests passed. The two opt-in Rust tests for live inventory and Compose lifecycle passed separately. All 96 web unit tests passed. The following checks used one Linux Docker Engine with local test projects. The installer used a locally built image. Test containers, fixtures and registries were disposable.
+
+| Area | Verified | Limits |
+| --- | --- | --- |
+| Controller | Normal and Custom setup, repeat-install guard, loopback registry updates from 1.7.0 to 1.7.1 and from 1.7.1 to 2.0.0, failed-image rollback | No external upgrade distribution or second machine required for these checks |
+| Docker workloads | Live inventory, terminal, standalone and batch updates, rollback after failed startup and unhealthy replacements, volume archives, webhook lifecycle, external enrollment, stack import and detach with original IDs and data | During concurrent replacement a snapshot warned about missing metrics. The isolated rerun passed. |
+| Agent | Internal bridge, one controller pairing, mTLS, rejected second pairing and restart persistence | Both controllers used one Docker host |
+| Network access | Enable and disable, certificate persistence, network changes, address renewal and router mismatch | Isolated test network, no physical Wi-Fi handover |
+| App proxy | HTTP origin, TLS, optional authentication, UDP and TCP DNS, stale targets and conflict handling | Local fixtures, no configuration changes on a real router |
+| Storage and diagnostics | Read-only bind size, Docker volume, writable layer, schedule toggle, log matching and redaction, history and narrow layouts | No destructive cache pruning or 30-day soak |
+| Updates | A deliberately failing service exited with code 42. A Docker volume archive was created and the original image and saved revision were restored | Persistent data rollback is manual |
+| App Store | 14 recipes resolved in three storage modes. 28 deployment previews covered default paths and Docker volumes. Nginx served a page, a shared parent prevented erasure and a separate custom installation was removed | The other apps were not started as part of this matrix |
+| Game servers | Simulated Minecraft console, player list, checkpoint success and failure, timed reminder and restart, Java world round trip, offline Bedrock ZIP transfer and properties controls | No live game sessions, pack download, EULA acceptance or sleep and wake test |
+| Browser | Packaged Chromium, guides on desktop and mobile layouts, worker activation, manifest icons, uncached API and simulated install prompt | No physical phone installation or cross-browser matrix |
+
+Reproduce selected checks with local image tags and the [browser prerequisites](#browser-checks). Use disposable hosts for destructive integration checks. The registry rehearsal requires the two specified local controller images and the `registry:2` image. Cache `nginx:stable-alpine`, `node:24-bookworm-slim` and the pinned Python storage helper before the workload checks. The installer ZIP contains setup instructions, a Compose file and the script, and downloads the published stable image. The self-update rehearsal writes images only to a short-lived loopback registry.
+
+```sh
+python3 -B scripts/test_install.py
+python3 -B scripts/test_local_release.py 1.7.0 1.7.1
+python3 -B scripts/test_local_release.py 1.7.1 2.0.0
+python3 -B scripts/test_update_docker.py
+python3 -B scripts/test_agent.py zentauri:2.0.0 zentauri-agent:2.0.0
+python3 -B scripts/test_docker.py zentauri:2.0.0
+python3 -B scripts/test_external.py zentauri:2.0.0
+node scripts/test_insights.cjs zentauri:2.0.0
+node scripts/test_app_preview.cjs zentauri:2.0.0
+node scripts/test_game_controls.cjs zentauri:2.0.0
+ZENTAURI_TEST_GAME_TIMERS=1 node scripts/test_game_controls.cjs zentauri:2.0.0
+node scripts/test_sites_ui.cjs zentauri:2.0.0
+node scripts/test_pwa_ui.cjs zentauri:2.0.0
+node scripts/test_docs.cjs zentauri:2.0.0
+```
+
+The Nginx installation check uses a fresh random project under the default apps directory. Run it on a disposable installation. If another controller owns the parent mount, use `ZENTAURI_TEST_SHARED_ROOT=1 node scripts/test_app2.cjs zentauri:2.0.0` to check the refusal to erase shared data. Run `ZENTAURI_TEST_APP_CUSTOM=1 node scripts/test_app_removal.cjs zentauri:2.0.0` to exercise removal of a separate temporary directory.
+
 ## 1.7.0 release checks
 
 The [guided installer](setup.md) passed Normal and Custom on disposable Linux Docker projects. `python3 -B scripts/test_install.py` requires Python pexpect and the local 1.7.0 image. It pipes the script to Bash through a pseudo-terminal, substitutes temporary storage and an unprivileged loopback port and uses Docker to prepare root-owned directories. It checks invalid inputs, resolved policies, private file permissions, health and refusal to overwrite. The `--ghcr` run verified both installation modes with the stable image from GHCR. Interactive sudo authentication and anonymous pulls were not tested.

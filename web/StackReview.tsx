@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useRef, useState } from 'react'
 import { Activity, FileCode2, Layers3, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { Call } from './Resources'
@@ -81,7 +82,7 @@ export function StackReview({
               <FileCode2 /> {f.file}
             </strong>
             <span>
-              {f.change}
+              {tr(f.change)}
               {f.change !== 'Unchanged' && ' · from line ' + f.first + ' · +' + f.added + ' / −' + f.removed}
             </span>
           </div>
@@ -124,7 +125,7 @@ export function StackReview({
                         'pill ' + (s.action === 'Remove' || (s.action === 'Orphan' && remove) ? 'bad' : '')
                       }
                     >
-                      {s.action === 'Orphan' ? (keep ? 'Keep orphan' : 'Remove orphan') : s.action}
+                      {s.action === 'Orphan' ? (keep ? 'Keep orphan' : 'Remove orphan') : tr(s.action)}
                     </span>
                   </td>
                   <td>
@@ -172,7 +173,7 @@ export function StackReview({
             className={action === 'remove' || remove ? 'danger' : 'primary'}
             onClick={() => confirm(remove)}
           >
-            {busy ? 'Applying…' : actions[action]}
+            {busy ? 'Applying…' : tr(actions[action])}
           </button>
         )}
       </div>
@@ -271,7 +272,7 @@ export function ServiceHealth({ name, call, onRollback, readOnly }: { name: stri
         <>
           <div className="stack-lifecycle" aria-label="Deployment progress">
             {health.applied && !health.pending && <span>{health.imported?'Imported':'Applied'}<small>{formatDate(health.applied)}</small></span>}
-            {history.map((entry,i)=><span key={i} data-state={entry.status}>{entry.status}<small>{formatDate(entry.time)}</small></span>)}
+            {history.map((entry,i)=><span key={i} data-state={entry.status}>{tr(entry.status)}<small>{formatDate(entry.time)}</small></span>)}
           </div>
           {health.message && <div role="alert" className="error">{health.message}</div>}
           {health.rollback && !readOnly && <div className="row stack-wrap spread"><small>Previous applied revision · <code>{health.rollback}</code></small>
@@ -306,7 +307,7 @@ export function ServiceHealth({ name, call, onRollback, readOnly }: { name: stri
                               : '')
                         }
                       >
-                        {m.readiness}
+                        {tr(m.readiness)}
                       </span>
                       <a className="link" href={route + '/logs'}>
                         Logs

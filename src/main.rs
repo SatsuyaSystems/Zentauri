@@ -2,15 +2,23 @@ mod access;
 mod agent_link;
 #[cfg(test)]
 mod api_tests;
+mod archives;
+mod assist6;
+mod clean6;
 mod config_backup;
 mod console;
+mod control;
 mod controller_update;
+mod data6;
 mod deploy;
 mod directory;
 mod engine;
 mod enrollment;
+mod events6;
 mod governance;
 mod home;
+mod infra6;
+mod inspector;
 mod integrations;
 mod kube;
 #[cfg(test)]
@@ -20,13 +28,18 @@ mod metrics;
 mod monitor;
 mod omni;
 mod policy;
+mod portal;
 mod progress;
 mod recovery;
+mod resilience;
+mod runtime6;
+mod sites;
 mod sso;
 mod storage;
 mod studio;
 mod swarm;
 mod timeline;
+mod tools;
 mod transfer;
 mod updates;
 mod vault;
@@ -109,6 +122,16 @@ impl App {
                 .create(&dir)
                 .map_err(|e| e.to_string())?;
         }
+        let schema = dir.join("state-format.json");
+        if schema
+            .try_exists()
+            .map_err(|_| "Cannot check the data format.")?
+        {
+            let raw = fs::read(&schema).map_err(|_| "Cannot read the data format.")?;
+            if serde_json::from_slice::<Value>(&raw).ok() != Some(json!({"format":1})) {
+                return Err("Unknown controller data format. Use a compatible release or restore a verified backup.".into());
+            }
+        }
         let accounts = Access::open(&dir)?;
         vault::initialize(&dir)?;
         let setup_path = dir.join("setup-token");
@@ -123,6 +146,15 @@ impl App {
                     "workloads.json",
                     "storage.json",
                     "game-schedules.json",
+                    "game-maintenance.json",
+                    "game-commands.json",
+                    "game-alerts.json",
+                    "secrets.json",
+                    "passkeys.json",
+                    "portal.json",
+                    "player-links.json",
+                    "control.sqlite3",
+                    "workflows.json",
                     "automation.json",
                     "updates.json",
                     "config-backup.json",
@@ -161,7 +193,7 @@ impl App {
                 setup_path.display()
             );
         }
-        Ok(Self {
+        let service = Self {
             switches: accounts.switches.clone(),
             accounts: Arc::new(Mutex::new(accounts)),
             deploy: AsyncMutex::new(Deploy::open(&dir)?),
@@ -177,7 +209,15 @@ impl App {
             directory,
             git_only,
             maintenance,
-        })
+        };
+        if !schema.exists() {
+            access::save_json(
+                schema.parent().unwrap(),
+                "state-format.json",
+                &json!({"format":1}),
+            )?;
+        }
+        Ok(service)
     }
 
     // Concurrent dashboard requests share one CLI inventory read per context.
@@ -358,13 +398,23 @@ impl App {
         loop {
             tokio::select! {
                 _=stopping.changed()=>return,
+                _=control::SCHEDULE.notified()=>{}
                 _=tokio::time::sleep(Duration::from_secs(60))=>{}
             }
             if self.access(|a| a.setup_required()).await {
                 continue;
             }
+            if !control::maintenance(self.root()) && self.unrestricted() {
+                clean6::tick(self).await;
+                data6::tick(self).await;
+                infra6::tick(self).await;
+            }
+            if self.unrestricted() {
+                runtime6::tick(self).await;
+            }
             studio::tick(self).await;
             if self.unrestricted()
+                && !control::maintenance(self.root())
                 && let Err(error) = local::tick(self.root()).await
             {
                 eprintln!("Image cleanup failed: {error}");
@@ -376,6 +426,25 @@ impl App {
                     "",
                     "",
                     result.is_ok(),
+                    "scheduler",
+                )
+                .await;
+            }
+            inspector::tick(self).await;
+            tools::tick(self).await;
+            portal::tick(self).await;
+            resilience::tick(self).await;
+            if control::maintenance(self.root()) {
+                continue;
+            }
+            archives::tick(self).await;
+            if self.unrestricted() && storage::game::tick_maintenance(self.root()).await.is_err() {
+                self.log(
+                    "Games",
+                    "storage.gameMaintenance",
+                    "",
+                    "",
+                    false,
                     "scheduler",
                 )
                 .await;
@@ -399,6 +468,9 @@ impl App {
             tokio::select! {
                 _=stopping.changed()=>return,
                 _=tokio::time::sleep(Duration::from_secs(60))=>{}
+            }
+            if control::maintenance(self.root()) {
+                continue;
             }
             let results = self.deploy.lock().await.poll().await;
             for (context, name, result) in results {
@@ -536,6 +608,57 @@ async fn auth(
         )
             .into_response()
     };
+    let agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    if method.starts_with("device.") {
+        if headers.contains_key(header::AUTHORIZATION)
+            || app.maintenance
+            || (method.starts_with("device.secret") && !app.unrestricted())
+            || (!matches!(method, "device.login" | "device.finishLogin")
+                && app.user(&headers).await.is_none())
+            || app.access(|a| a.setup_required()).await
+        {
+            return denied();
+        }
+        let origin = headers
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        let current = token(&headers);
+        let kind = method.to_string();
+        let result = app
+            .access(move |a| {
+                let before = a.user(&current);
+                let res = a.devices(body, &current, &ip, &origin, &agent);
+                if matches!(
+                    kind.as_str(),
+                    "device.finishRegister"
+                        | "device.factorEnable"
+                        | "device.factorDisable"
+                        | "device.elevate"
+                        | "device.endElevation"
+                        | "device.remove"
+                        | "device.revoke"
+                        | "device.secretSave"
+                        | "device.secretRead"
+                        | "device.secretRemove"
+                ) && let Some(actor) = before
+                {
+                    a.record(field(&actor, "name"), &kind, "", "", res.is_ok(), &ip);
+                }
+                res
+            })
+            .await;
+        return match result {
+            Ok((_, Some(t))) => cookie(&t),
+            Ok((v, None)) => Json(v).into_response(),
+            Err(e) => fail(StatusCode::BAD_REQUEST, &e),
+        };
+    }
     if method == "logout" {
         let current = token(&headers);
         app.access(move |a| {
@@ -549,6 +672,7 @@ async fn auth(
     }
     let username = field(&body, "username").to_owned();
     let password = field(&body, "password").to_owned();
+    let otp = field(&body, "otp").to_owned();
     let result = match method {
         "setup" => {
             if field(&body, "code").trim() != app.setup_key {
@@ -596,7 +720,7 @@ async fn auth(
         }
         "login" => {
             app.access(move |a| {
-                let result = a.login(&username, &password, &ip);
+                let result = a.login_factor(&username, &password, &ip, &otp);
                 let name = result.as_ref().ok().and_then(|t| a.user(t));
                 a.record(
                     name.as_ref()
@@ -615,7 +739,11 @@ async fn auth(
         _ => return denied(),
     };
     match result {
-        Ok(token) => cookie(&token),
+        Ok(token) => {
+            let copy = token.clone();
+            app.access(move |a| a.describe_device(&copy, &agent)).await;
+            cookie(&token)
+        }
         Err(e) => fail(StatusCode::BAD_REQUEST, &e),
     }
 }
@@ -637,6 +765,11 @@ async fn sso_login(
     let Ok(Some(user)) = sso.authenticate(&headers) else {
         return denied();
     };
+    let agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
     let Ok(claims) = sso.claims(&headers) else {
         return denied();
     };
@@ -646,6 +779,9 @@ async fn sso_login(
                 None => a.issue_session(&user, true),
                 Some((provider, teams)) => a.sync_external(&provider, &user, &teams),
             };
+            if let Ok(ref t) = result {
+                a.describe_device(t, &agent);
+            }
             a.record(
                 &user,
                 "auth.sso",
@@ -718,11 +854,34 @@ fn allowed(profile: &Value, r: &Request, git_only: bool) -> bool {
     if matches!(r.op.as_str(), "account.settings" | "account.oauth") {
         return profile["admin"] == true;
     }
-    if r.op.starts_with("controller.") {
+    if r.op.starts_with("controller.")
+        || r.op.starts_with("sites.")
+        || r.op.starts_with("inspector.")
+        || r.op.starts_with("archives.")
+        || r.op.starts_with("tools.")
+        || r.op.starts_with("control.")
+        || r.op.starts_with("clean6.")
+        || r.op.starts_with("runtime6.")
+        || r.op.starts_with("data6.")
+        || r.op.starts_with("infra6.")
+        || r.op.starts_with("assist6.")
+        || r.op.starts_with("resilience.")
+    {
         return profile["admin"] == true
             && !git_only
             && r.context == "default"
-            && controller_update::known(&r.op);
+            && (controller_update::known(&r.op)
+                || sites::known(&r.op)
+                || inspector::known(&r.op)
+                || archives::known(&r.op)
+                || tools::known(&r.op)
+                || control::known(&r.op)
+                || clean6::known(&r.op)
+                || runtime6::known(&r.op)
+                || data6::known(&r.op)
+                || infra6::known(&r.op)
+                || assist6::known(&r.op)
+                || resilience::known(&r.op));
     }
     if r.op.starts_with("agent.") {
         return profile["admin"] == true && !git_only && agent_link::known(&r.op);
@@ -993,6 +1152,22 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
         return workloads::action(context, op, args, app.root()).await;
     }
     if kind == "storage" {
+        if (op.starts_with("storage.gameWorld")
+            || matches!(
+                op.as_str(),
+                "storage.gameConsole"
+                    | "storage.gameMaintenance"
+                    | "storage.gameAlerts"
+                    | "storage.gameCheckpoint"
+                    | "storage.gameCatalog"
+                    | "storage.gamePlayers"
+                    | "storage.gameCommands"
+                    | "storage.gameClone"
+            ))
+            && (!global || !app.unrestricted())
+        {
+            return Err("Game controls are disabled by server policy.".into());
+        }
         if op != "storage.status" && flag("ZENTAURI_RESTRICT_COMPOSE")? {
             return Err("Volume operations are disabled by server policy.".into());
         }
@@ -1008,7 +1183,11 @@ async fn run_action(app: &App, r: &Request, user: &Value) -> Result<Value, Strin
         }
         if matches!(
             op.as_str(),
-            "storage.appList" | "storage.appPurgePreview" | "storage.appPurge"
+            "storage.appList"
+                | "storage.appPorts"
+                | "storage.appDatabase"
+                | "storage.appPurgePreview"
+                | "storage.appPurge"
         ) {
             if !global || !app.unrestricted() || !engine::valid_name(context) {
                 return Err("App removal is disabled by server policy.".into());
@@ -1218,7 +1397,31 @@ async fn action(
     if (r.op.starts_with("studio.")
         || r.op.starts_with("home.")
         || r.op.starts_with("agent.")
-        || r.op.starts_with("controller."))
+        || r.op.starts_with("controller.")
+        || r.op.starts_with("sites.")
+        || r.op.starts_with("inspector.")
+        || r.op.starts_with("archives.")
+        || r.op.starts_with("tools.")
+        || r.op.starts_with("control.")
+        || r.op.starts_with("clean6.")
+        || r.op.starts_with("runtime6.")
+        || r.op.starts_with("data6.")
+        || r.op.starts_with("infra6.")
+        || r.op.starts_with("assist6.")
+        || r.op.starts_with("resilience.")
+        || r.op.starts_with("storage.gameWorld")
+        || r.op == "storage.appDatabase"
+        || matches!(
+            r.op.as_str(),
+            "storage.gameConsole"
+                | "storage.gameMaintenance"
+                | "storage.gameAlerts"
+                | "storage.gameCheckpoint"
+                | "storage.gameCatalog"
+                | "storage.gamePlayers"
+                | "storage.gameCommands"
+                | "storage.gameClone"
+        ))
         && (headers.contains_key(header::AUTHORIZATION) || token(&headers).is_empty())
     {
         return denied();
@@ -1242,25 +1445,38 @@ async fn action(
     };
     // Home access is a host setting. Never copy client-provided network
     // names, credentials or Docker context strings into action receipts.
-    let target =
-        if home::known(&r.op) || agent_link::known(&r.op) || controller_update::known(&r.op) {
-            ""
-        } else if r.op.starts_with("storage.game") || r.op.starts_with("storage.appPurge") {
-            r.args["container"]
-                .as_str()
-                .filter(|id| engine::full_id(id))
-                .unwrap_or_default()
-        } else if (r.op.starts_with("workload.") && r.args["id"].is_string())
-            || (r.op.starts_with("container.") && r.op != "container.create")
-            || matches!(
-                r.op.as_str(),
-                "enrollment.addContainer" | "enrollment.removeContainer"
-            )
-        {
-            field(&r.args, "id")
-        } else {
-            field(&r.args, "name")
-        };
+    let target = if home::known(&r.op)
+        || agent_link::known(&r.op)
+        || controller_update::known(&r.op)
+        || sites::known(&r.op)
+        || inspector::known(&r.op)
+        || tools::known(&r.op)
+        || control::known(&r.op)
+        || clean6::known(&r.op)
+        || runtime6::known(&r.op)
+        || data6::known(&r.op)
+        || infra6::known(&r.op)
+        || assist6::known(&r.op)
+        || resilience::known(&r.op)
+        || archives::known(&r.op)
+    {
+        ""
+    } else if r.op.starts_with("storage.game") || r.op.starts_with("storage.appPurge") {
+        r.args["container"]
+            .as_str()
+            .filter(|id| engine::full_id(id))
+            .unwrap_or_default()
+    } else if (r.op.starts_with("workload.") && r.args["id"].is_string())
+        || (r.op.starts_with("container.") && r.op != "container.create")
+        || matches!(
+            r.op.as_str(),
+            "enrollment.addContainer" | "enrollment.removeContainer"
+        )
+    {
+        field(&r.args, "id")
+    } else {
+        field(&r.args, "name")
+    };
     let kube_context;
     let ctx = if r.op == "governance.repair" {
         field(&r.args, "context")
@@ -1308,6 +1524,8 @@ async fn action(
                 | "audit.clear"
                 | "activity.clear"
                 | "storage.appList"
+                | "storage.appPorts"
+                | "storage.appDatabase"
                 | "storage.appPurge"
                 | "storage.appPurgePreview"
                 | "storage.gamePurge"
@@ -1395,6 +1613,16 @@ async fn action(
             "Maintenance mode is active. Changes are disabled.",
         );
     }
+    if let Err(message) = data6::protect(&app, &r.op, &r.context, &r.args).await {
+        app.log(actor, &r.op, ctx, target, false, &ip).await;
+        return fail(StatusCode::CONFLICT, &message);
+    }
+    if archives::known(&r.op) {
+        return match archives::run(app, r, actor.to_owned(), ip).await {
+            Ok(v) => Json(v).into_response(),
+            Err(e) => fail(StatusCode::BAD_REQUEST, &e),
+        };
+    }
     if recovery::known(&r.op) {
         return match recovery::run(app, r, actor.to_owned(), ip).await {
             Ok(v) => Json(v).into_response(),
@@ -1411,14 +1639,70 @@ async fn action(
             ),
         };
     }
-    if agent_link::known(&r.op) || controller_update::known(&r.op) {
+    if agent_link::known(&r.op)
+        || controller_update::known(&r.op)
+        || sites::known(&r.op)
+        || inspector::known(&r.op)
+        || tools::known(&r.op)
+        || control::known(&r.op)
+        || clean6::known(&r.op)
+        || runtime6::known(&r.op)
+        || data6::known(&r.op)
+        || infra6::known(&r.op)
+        || assist6::known(&r.op)
+        || resilience::known(&r.op)
+        || archives::known(&r.op)
+    {
         let task = tokio::spawn(async move {
-            let result = if controller_update::known(&r.op) {
+            let result = if sites::known(&r.op) {
+                sites::action(&app, &r.op, &r.args).await
+            } else if clean6::known(&r.op) {
+                clean6::action(&app, &r.op, &r.args).await
+            } else if runtime6::known(&r.op) {
+                runtime6::action(&app, &r.op, &r.args).await
+            } else if data6::known(&r.op) {
+                data6::action(&app, &r.op, &r.args).await
+            } else if infra6::known(&r.op) {
+                infra6::action(&app, &r.op, &r.args).await
+            } else if assist6::known(&r.op) {
+                assist6::action(&app, &r.op, &r.args).await
+            } else if control::known(&r.op) {
+                control::action(&app, &r.op, &r.args).await
+            } else if resilience::known(&r.op) {
+                resilience::action(&app, &r.op, &r.args).await
+            } else if tools::known(&r.op) {
+                tools::action(&app, &r.op, &r.args).await
+            } else if inspector::known(&r.op) {
+                inspector::action(&app, &r.op, &r.args).await
+            } else if controller_update::known(&r.op) {
                 controller_update::action(&app, &r.op, &r.args).await
             } else {
                 agent_link::action(&app, &r.op, &r.args).await
             };
-            if !matches!(r.op.as_str(), "agent.list" | "controller.status") {
+            if !matches!(
+                r.op.as_str(),
+                "agent.list"
+                    | "controller.status"
+                    | "sites.status"
+                    | "inspector.overview"
+                    | "inspector.history"
+                    | "infra6.status"
+                    | "infra6.telemetry"
+                    | "infra6.catalog"
+                    | "runtime6.status"
+                    | "clean6.status"
+                    | "assist6.status"
+                    | "data6.status"
+                    | "control.status"
+                    | "resilience.status"
+                    | "control.sensors"
+                    | "control.network"
+                    | "tools.status"
+                    | "tools.weather"
+                    | "tools.ports"
+                    | "tools.forecast"
+                    | "tools.dependencies"
+            ) {
                 app.log(field(&user, "name"), &r.op, "", "", result.is_ok(), &ip)
                     .await;
             }
@@ -1515,7 +1799,11 @@ async fn action(
         "storage.gameChunk" | "storage.gameWritePart" | "storage.gameDownload"
     ) && result.is_ok()
         && r.args["offset"].as_u64().unwrap_or_default() > 0;
+    let console_poll = r.op == "storage.gameConsole"
+        && matches!(field(&r.args, "kind"), "list" | "logs")
+        && result.is_ok();
     if !continuing_transfer
+        && !console_poll
         && !matches!(
             r.op.as_str(),
             "snapshot"
@@ -1542,6 +1830,7 @@ async fn action(
                 | "deploy.template"
                 | "storage.status"
                 | "storage.appList"
+                | "storage.appPorts"
                 | "storage.appPurgePreview"
                 | "storage.gameStatus"
                 | "storage.gamePurgePreview"
@@ -1572,7 +1861,10 @@ async fn workload_hook(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Path(token): Path<String>,
 ) -> Response {
-    if !app.unrestricted() || app.access(|a| a.setup_required()).await {
+    if control::maintenance(app.root())
+        || !app.unrestricted()
+        || app.access(|a| a.setup_required()).await
+    {
         return denied();
     }
     let result = workloads::webhook(app.root(), &token).await;
@@ -1600,7 +1892,10 @@ async fn webhook(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Path(token): Path<String>,
 ) -> Response {
-    if app.maintenance || app.access(|a| a.setup_required()).await {
+    if control::maintenance(app.root())
+        || app.maintenance
+        || app.access(|a| a.setup_required()).await
+    {
         return fail(
             StatusCode::SERVICE_UNAVAILABLE,
             "Automation is unavailable.",
@@ -1643,11 +1938,14 @@ fn router(app: Shared) -> Router {
         )
         .route("/metrics", get(monitor::endpoint))
         .route("/api/session", get(session))
+        .route("/api/live", get(events6::live))
         .route("/api/archive", post(transfer::exchange))
         .route("/api/backup/unlock", post(studio::unlock))
         .route("/api/terminal", get(console::open))
         .route("/api/terminal/status", get(console::status))
         .route("/api/auth", post(auth))
+        .route("/api/play", post(tools::play))
+        .route("/api/portal", post(portal::handle))
         .route("/api/sso", post(sso_login))
         .route("/api/oauth/status", get(access::security::status))
         .route("/api/oauth/start", post(access::security::start))
@@ -1701,7 +1999,11 @@ async fn main() -> Result<(), String> {
             );
         }
     });
+    if !app.maintenance && app.unrestricted() && !app.access(|a| a.setup_required()).await {
+        runtime6::tick(&app).await;
+    }
     let startup = tokio::spawn(home::sync("startup"));
+    tokio::spawn(sites::monitor(app.clone()));
     let service = axum::serve(
         listener,
         router(app).into_make_service_with_connect_info::<SocketAddr>(),
@@ -1709,6 +2011,7 @@ async fn main() -> Result<(), String> {
     .with_graceful_shutdown(async move {
         shutdown_signal().await;
         println!("Shutting down. Waiting for in-flight operations.");
+        events6::stop();
         let _ = shutdown.send(true);
     });
     let serving = service.into_future();
@@ -1720,6 +2023,10 @@ async fn main() -> Result<(), String> {
         outcome=&mut background => (serving.await, Some(outcome)),
     };
     recovery::drain().await;
+    archives::drain().await;
+    resilience::drain().await;
+    data6::drain().await;
+    runtime6::drain().await;
     storage::drain().await;
     let _ = startup.await;
     home::sync("shutdown").await;
@@ -1753,7 +2060,12 @@ async fn bound_requests(request: axum::extract::Request, next: axum::middleware:
     static HOOKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
     let path = request.uri().path();
     let pool = match path {
-        "/api/auth" | "/api/sso" | "/api/oauth/start" | "/api/oauth/callback" => &AUTH,
+        "/api/auth"
+        | "/api/play"
+        | "/api/portal"
+        | "/api/sso"
+        | "/api/oauth/start"
+        | "/api/oauth/callback" => &AUTH,
         v if v.starts_with("/api/webhook/") || v.starts_with("/api/workload/") => &HOOKS,
         _ => &LIMIT,
     };

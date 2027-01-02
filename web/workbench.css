@@ -1,0 +1,174 @@
+.workbench {
+  min-width: 0;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.workbench nav,
+.desktop-tabs,
+.deck-head,
+.widget-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.workbench nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 550;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.workbench nav a:hover,
+.workbench nav a[aria-current] {
+  background: #2c2041;
+  color: #e0d1ff;
+}
+.workbench nav a svg,
+.deck-head svg,
+.desktop-tabs svg,
+.widget-name svg {
+  width: 16px;
+  height: 16px;
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.tool-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.tool-columns.tool-logs {
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 3fr);
+}
+.workbench fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.tool-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 13px;
+}
+.workbench .tool-code {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  display: block;
+  min-height: 180px;
+  max-height: 55vh;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--bg);
+  color: #ddd3f3;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  border: 1px solid var(--line);
+}
+.tool-line {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
+.tool-line span,
+.tool-rule small {
+  color: var(--muted);
+}
+.tool-kpi {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-size: 28px;
+}
+.workbench progress {
+  width: 100%;
+  height: 13px;
+  accent-color: var(--primary);
+}
+.workbench .tools > input,
+.workbench .tools > label {
+  flex: 1;
+  min-width: min(100%, 180px);
+}
+.workbench .tools {
+  flex-wrap: wrap;
+}
+.tool-rule {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.tool-rule p {
+  margin: 0;
+}
+.tool-samples {
+  display: flex;
+  gap: 3px;
+  max-width: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+.tool-samples i {
+  flex: 1 1 4px;
+  max-width: 12px;
+  background: #ed7283;
+  border-radius: 3px;
+  height: 30px;
+}
+.tool-samples i.ok {
+  background: var(--green);
+}
+.wl-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+.wl-diff small {
+  grid-column: 1/-1;
+}
+.wl-diff code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 7px;
+  background: #301c26;
+  color: #ffadbe;
+}
+.wl-diff code:last-child {
+  background: #122c26;
+  color: #91ebc0;
+}
+@media (max-width: 900px) {
+  .tool-columns,
+  .tool-columns.tool-logs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tool-line {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tool-line > :last-child {
+    grid-column: 1/-1;
+  }
+  .workbench nav a {
+    padding: 8px 10px;
+  }
+  .workbench .tools > input {
+    min-width: 100%;
+  }
+}

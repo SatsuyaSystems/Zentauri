@@ -572,6 +572,11 @@ pub(crate) async fn callback(
         return crate::denied();
     }
     let result = finish(&app, &headers, query).await;
+    if let Some((token,_,_))=&result{
+        let token=token.clone();
+        let agent=headers.get(header::USER_AGENT).and_then(|v|v.to_str().ok()).unwrap_or_default().to_owned();
+        app.access(move|a|a.describe_device(&token,&agent)).await;
+    }
     let actor = result.as_ref().map_or("anonymous", |v| v.2.as_str());
     app.log(
         actor,

@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-CONTROLLER = "zentauri:1.7.0"
+CONTROLLER = "zentauri:6.0.0"
 HOME = CONTROLLER
 NETWORK = "zt-home-" + secrets.token_hex(7)
 # Use an unused private bridge. Refuse overlaps with existing host routes.

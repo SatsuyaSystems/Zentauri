@@ -1,0 +1,115 @@
+.dashboard-widget-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-block: -8px -6px;
+}
+.dashboard-widget-bar button.action-link {
+  min-height: 32px;
+  padding-inline: 8px;
+  color: #bdb5ce;
+  font-size: 13px;
+}
+.dashboard-widget-bar button.action-link:hover {
+  color: #e4d7ff;
+}
+.dashboard-widget-editor {
+  container: widget-panel / inline-size;
+  padding: var(--panel-x);
+}
+.dashboard-widget-editor header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.dashboard-widget-editor h2 {
+  margin: 0 0 5px;
+}
+.dashboard-widget-editor p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.dashboard-widget-editor ol {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-widget-editor li {
+  position: relative;
+  border-top: 1px solid var(--hair);
+  cursor: grab;
+}
+.dashboard-widget-editor li[data-dragging='true'] {
+  opacity: 0.48;
+  cursor: grabbing;
+}
+.dashboard-widget-editor li[data-target]::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--primary);
+  pointer-events: none;
+}
+.dashboard-widget-editor li[data-target='before']::before {
+  top: -2px;
+}
+.dashboard-widget-editor li[data-target='after']::before {
+  bottom: -2px;
+}
+.dashboard-widget-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 36px 36px 94px;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+}
+.dashboard-widget-editor li:last-child .dashboard-widget-row {
+  padding-bottom: 0;
+}
+.dashboard-widget-row button {
+  width: 100%;
+  padding-inline: 0;
+}
+.dashboard-widget-title {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-weight: 550;
+}
+.dashboard-widget-title[data-hidden='true'] {
+  color: var(--dim);
+}
+.dashboard-widget-handle {
+  display: inline-flex;
+  color: var(--muted);
+}
+.dashboard-widget-handle svg {
+  width: 17px;
+  height: 17px;
+}
+@container widget-panel (width < 480px) {
+  .dashboard-widget-row {
+    grid-template-columns: 16px minmax(0, 1fr) repeat(3, 36px);
+    gap: 6px;
+  }
+  .dashboard-widget-title {
+    font-size: 13px;
+  }
+  .dashboard-widget-visibility span {
+    display: none;
+  }
+}
+@container widget-panel (width < 280px) {
+  .dashboard-widget-row {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 34px);
+    gap: 4px;
+  }
+  .dashboard-widget-handle {
+    display: none;
+  }
+}

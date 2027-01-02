@@ -1,5 +1,92 @@
 # Release verification
 
+## 6.0.0
+
+The [milestone table](../ROADMAP.md) covers 5.0.1 through 6.0.0. Use the [test commands and results](testing.md#600-local-integration) to repeat the checks. Release verification uses a single Linux Docker Engine with disposable controller state. A local registry exercises downloads without publishing packages externally.
+
+| Area | Verified locally | Further checks |
+| --- | --- | --- |
+| Controller | Build, default and custom installs, a 5.0.0 to 6.0.0 update, startup failure rollback, login and persistent settings. | Other operating systems, external distribution and many-host upgrades. |
+| Workspace and cleaner | Table reordering, Shift selection, contrast, keyboard shortcuts, typed approvals, stale revisions, pinned IDs, version ranking and removal of a disposable image. | Multi-day retention, disk pressure and accessibility testing with assistive hardware. |
+| Wake and games | HTTP and Java handshakes, dependent startup, synthetic RCON, recovery of one terrain region and one player file, preservation of unrelated files and SteamCMD draft creation. | Live game clients, mods, publisher downloads and simultaneous players. |
+| Compose | Service edits, preserving variables and comments, collisions, cycle detection and editor handoff. | Provider-specific tags and complex Compose merge behavior. |
+| Databases | Real local database containers, native export and recovery to separate destinations, scoped writes and input validation. | Large production data sets, custom authentication and nonstandard images. |
+| Monitoring and updates | Local metrics, two-service rehearsal, candidate checks and automatic profile transitions. | Full retention window, real traffic switch with active clients and physical host actions. |
+| Migration | Encrypted package transfer between test keys, mapping checks, selective restore and interactive offline installation. | A separate destination server, interrupted copies over slow links and disaster recovery timing. |
+| Local assistant | Synthetic model endpoint, data minimization, validated templates and rejection of unsupported fields. | Response quality, performance and memory on real model hardware. |
+
+Historical results below apply to the stated versions.
+
+## 5.0.0
+
+One local build combines the milestones below. The controller and matching agent tag build independently of publication. No registry account is needed for local tests with cached images.
+
+| Area | Verification and scope |
+| --- | --- |
+| 4.0.1 · Everyday use | Check draft fields, inventory-scoped recent routes, undo state and error suggestions. Confirm layout on small and large screens. |
+| 4.1 · [Application Center](applications.md) | Compose and standalone grouping, external discovery, enrollment without recreation, log navigation and app setup. |
+| 4.2 · [Storage](resilience.md) | Changed drive identity blocks starts. Test safe copies, duplicate candidates, unrelated resources and retirement blocked after failed health. |
+| 4.3 · [Player access](players.md) | Simulated Java game, scoped wake and revocation, player history, whitelist review, map, CPU control, protocol and mod fixtures. |
+| 4.4 · [Recovery](resilience.md) | Create and restore a cold group of stack, container, volume and network. Check coverage, drill isolation and recovery rules. |
+| 4.5 · [Network Center](network-center.md) | Container namespace, declared peer, invalid target, port conflict, private domain certificate and DNS. |
+| 4.6 · [Automation Studio](automation-studio.md) | Simulate branches, then run idle-game checkpoints on Docker. A failed save must leave the service running. |
+| 4.7 · [Security Center](security-5.md) | Recovery-code replay, TOTP, permissions, browser notification, temporary grants, stale secret review, successful rotation and failed startup recovery. |
+| 4.8 · [Host Manager](host-manager.md) | Check profile transitions, stale confirmation, CPU limits, unlimited CPU restoration, pause and idle stop. Validate a daemon candidate without restarting Docker. |
+| 4.9 · [Marketplace](marketplace.md) | Verify a sample signed file, reject tampering, check six Compose configurations and hand off a bundle to the stack editor. |
+| 5.0 · [Home](home-5.md) | Dashboard sync across two sessions, guest access, revocation, curated status, rejected Docker, log and terminal access, responsive views. |
+
+See [Test coverage](testing.md) for reproduction and untested environments. The [state rehearsal](state-lab.md) is optional. It introduces no automatic conversion of existing JSON data.
+
+## 4.0.0
+
+This development series is delivered as one 4.0.0 build. The rows below describe review areas, not separate published releases. See [integration results and limits](testing.md#400-local-integration) for the test environment.
+
+| Area | Verification |
+| --- | --- |
+| 3.0.1 · Compatibility | Open existing unversioned data, reject a future format before setup, confirm the normal installer and upgrade path. |
+| 3.1 · [Workspace](desktop.md) | Reorder navigation, customize a launcher entry, compare logs, preview and apply live limits to disposable containers. |
+| 3.2 · [Diagnostics](workspace-4.md) | Compare loopback-only and offline containers. Check the support report before sharing. |
+| 3.3 · [Files](files.md) | Save and restore a revision, reject a stale save and check the location picker. |
+| 3.4 · [Game Center](game-center.md) | Review the additional presets, world transfer, player controls, checkpoints and temporary sharing. |
+| 3.5 · [App Store Pro](store-pro.md) | Review catalog pins, grouped installs, credential rotation and host project import. |
+| 3.6 · [Account protection](security-center.md) | Register and remove a passkey, sign in, revoke a session and check encrypted secret storage. |
+| 3.7 · [Update Lab](update-lab.md) | Test a candidate offline, schedule a change and check recovery after an intentionally failed HTTP probe. |
+| Recovery | Check encrypted copies and retention. Verify logical restores using isolated databases with disposable data. |
+| Interface and documentation | Check small viewports, keyboard navigation, the English manual and selected German controls. |
+| 4.0 · [Home](workspace-4.md) | Set a personal startup page, check the visible application links and return to the Docker workspace. |
+
+## 3.0.0
+
+See the [local integration checks and test limits](testing.md#300-local-integration) for the recorded coverage. The following feature milestones are included together in 3.0.0. Upgrade directly from 2.0.0.
+
+| Milestone | What to check |
+| --- | --- |
+| 2.1 | [Workbench](workbench.md) imports Docker commands and shows host ports, dependencies and storage moves. Review configuration differences before replacing a container. |
+| 2.2 | [Uptime and rules](workbench.md) adds service checks, scheduled actions, alerts, crash reports, storage estimates and combined logs. |
+| 2.3 | [Game server catalog](game-hub.md) covers nine presets, Java mod and plugin metadata, player statistics, recurring commands and copying a world. |
+| 2.4 | [Incremental archives](archive-center.md) adds encrypted snapshots, logical database exports, five destination types and restore testing. |
+| 2.5 | [Application catalog](app-catalog.md) covers 59 recipes, external databases, custom catalogs, proxy setup and release notes. |
+| 3.0 | [Personal workspace](desktop.md) covers dashboard widgets, favorites, app folders, custom icons, the launcher, container tabs, docked shell and optional German UI. |
+
+Keep a verified offline controller backup and its separate installation key. Protect application folders and volume data separately. Check host port availability, existing stack ownership, the agent connection, LAN settings and the health endpoint after an upgrade. Review automation targets after recreating containers. The local build does not change the image served by a registry.
+
+## 2.0.0
+
+See [local integration checks](testing.md#200-local-integration) for upgrade paths, safe rollback, proxy and storage tests, app coverage and untested environments.
+
+### Changes since 1.7.0
+
+| Milestone | What to check |
+| --- | --- |
+| 1.7.1 | Check the selected [network adapter](https.md), waiting state and [controller version](updates.md) before upgrading. |
+| 1.8 | [Storage explorer, network map and cleanup budgets](insights.md) help locate large writable layers and unused cache. |
+| 1.9 | [Game server controls](game-servers-2.md) add player management, modpack settings, world transfers and restart protection. |
+| 1.10 | [App Store](app-store-2.md) includes multi-service recipes, templates, port selection and installed app links. |
+| 1.11 | [App proxy](sites.md) adds local names, optional DNS, TLS and access control. |
+| 2.0 | [Diagnostics, comparison windows, Compose generation and safe updates](insights.md) accompany the [installable web app](pwa.md). |
+
+These milestones describe the changes included in the 2.0.0 build. The intermediate feature milestones do not require individual installations.
+
 ## 1.7.0
 
 See [release checks](testing.md#170-release-checks) for guided installation, GHCR distribution, controller upgrades and rollback tests.

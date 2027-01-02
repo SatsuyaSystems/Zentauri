@@ -47,7 +47,7 @@ async fn network_map(ctx: &str) -> Result<Value> {
     Ok(json!(map))
 }
 
-async fn unused(ctx: &str) -> Result<Vec<Value>> {
+pub(crate) async fn unused(ctx: &str) -> Result<Vec<Value>> {
     let ids = read(ctx, &["ps", "-aq", "--no-trunc"]).await?;
     let mut used = HashSet::new();
     for chunk in ids.lines().collect::<Vec<_>>().chunks(100) {
@@ -173,7 +173,16 @@ pub async fn action(ctx: &str, op: &str, a: &Value, root: &std::path::Path) -> R
             cmd.extend([network, &ids[0]]);
             run(Some(ctx), &cmd, None, 90).await?;
         }
-        "local.unused" => return Ok(json!(unused(ctx).await?)),
+        "local.unused" => {
+            let pins = crate::clean6::pins(root, ctx)?;
+            return Ok(json!(
+                unused(ctx)
+                    .await?
+                    .into_iter()
+                    .filter(|v| !pins.contains(field(v, "id")))
+                    .collect::<Vec<_>>()
+            ));
+        }
         "local.cleanup"
         | "local.cleanupStatus"
         | "local.cleanupCache"

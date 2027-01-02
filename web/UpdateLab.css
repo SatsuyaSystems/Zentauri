@@ -1,0 +1,27 @@
+.update-lab .tools {
+  flex-wrap: wrap;
+}
+.update-lab h2 svg {
+  color: var(--primary);
+}
+.update-lab .pad,
+.lab-approve {
+  border-top: 1px solid var(--hair);
+  overflow-wrap: anywhere;
+}
+.lab-approve {
+  padding-top: 16px;
+}
+.lab-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.lab-fields :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+}
+.update-lab .check {
+  line-height: 1.55;
+}

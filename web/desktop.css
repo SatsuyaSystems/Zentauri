@@ -1,0 +1,177 @@
+.app-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.launch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(303px, 100%), 1fr));
+  gap: var(--gap);
+  align-items: start;
+}
+.launch-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.launch .tools {
+  flex-wrap: wrap;
+}
+.launch input[type='search'] {
+  max-width: min(100%, 360px);
+}
+.launch button[aria-pressed='true']:not(.pin-row) {
+  color: var(--primary);
+  border-color: #7045af;
+  background: #241835;
+}
+.launch-head,
+.launch-url,
+.dock-bar,
+.open-tabs,
+.open-tabs > div,
+.open-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.launch-head > a {
+  flex: 1;
+  font-weight: 600;
+  color: inherit;
+  min-width: 0;
+}
+.launch .launch-head > .app-icon {
+  height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+}
+.launch .launch-head svg,
+.launch-url svg {
+  flex-shrink: 0;
+}
+.launch .launch-head > .app-icon svg {
+  height: 24px;
+  width: 24px;
+}
+.launch small {
+  color: var(--muted);
+}
+.launch label,
+.launch input {
+  min-width: 0;
+  max-width: 100%;
+}
+.launch form {
+  gap: 12px;
+}
+.launch [role='alert'] {
+  color: #ff879d;
+}
+.launch-url {
+  font-size: 13px;
+}
+.open-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--hair);
+  padding: 0 var(--gutter);
+  gap: 0;
+  scrollbar-width: thin;
+  background: #101015;
+}
+.open-tabs > div {
+  flex: none;
+  padding: 6px 6px 6px 12px;
+  border-right: 1px solid var(--hair);
+}
+.open-tabs a {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.open-tabs a[aria-current],
+.open-tabs a:hover {
+  color: var(--primary);
+}
+.open-tabs > div:has([aria-current]) {
+  box-shadow: inset 0 -2px #9a6cff;
+  background: #20192c;
+}
+.open-tabs .icon-btn {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+}
+.open-tabs svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.terminal-dock {
+  --dock-size: min(54dvh, 500px);
+  position: fixed;
+  inset: auto 0 0 var(--sidebar);
+  background: var(--panel);
+  box-shadow: 0 -8px 18px #0003;
+  z-index: 18;
+  border-top: 1px solid var(--line);
+  height: var(--dock-size);
+  display: flex;
+  flex-direction: column;
+}
+.terminal-dock.minimized {
+  height: auto;
+}
+.dock-bar {
+  padding: 9px var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+.dock-bar > svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.dock-bar select {
+  max-width: 370px;
+  flex: 1;
+  margin-right: auto;
+  min-width: 0;
+}
+.dock-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dock-body > p {
+  margin: 18px var(--gutter);
+}
+.dock-body .term-page {
+  border: none;
+  padding: 16px var(--gutter);
+  gap: 12px;
+}
+.dock-body .pty {
+  height: clamp(128px, 28dvh, 260px);
+  min-height: 128px;
+}
+.workspace:has(.terminal-dock) .content {
+  padding-bottom: min(60dvh, 560px);
+}
+.workspace:has(.terminal-dock.minimized) .content {
+  padding-bottom: 84px;
+}
+@media (max-width: 899px) {
+  .terminal-dock {
+    left: 0;
+  }
+}
+@media (max-width: 510px) {
+  .top .top-right {
+    gap: 3px;
+  }
+  .top .top-right .divider {
+    display: none;
+  }
+  .launch .launch-head {
+    gap: 5px;
+  }
+}

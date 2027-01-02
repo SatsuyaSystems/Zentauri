@@ -1,0 +1,130 @@
+.game-portal {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 20%, #23163b 0, transparent 58%);
+}
+.game-portal .panel {
+  width: min(520px, 100%);
+  padding: clamp(20px, 4vw, 36px);
+  gap: 22px;
+  overflow-wrap: anywhere;
+}
+.game-portal h1 {
+  margin: 0;
+}
+.game-pro {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px;
+  align-self: start;
+  overflow-wrap: anywhere;
+}
+.game-pro h3,
+.game-pro p,
+.game-pro h4 {
+  margin: 0;
+}
+.game-pro h3,
+.game-pro small,
+.game-pro .gp-line span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.game-pro h3 svg,
+.game-pro small svg {
+  color: #ae87ff;
+}
+.game-pro small,
+.game-pro p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.game-pro label:not(.check) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.game-pro .gp-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.game-pro .gp-line > input {
+  flex: 1;
+  min-width: 140px;
+}
+.game-pro .gp-line + .gp-line {
+  padding-top: 14px;
+  border-top: 1px solid #83819830;
+}
+.game-pro .gp-stage {
+  display: flex;
+  gap: 5px;
+}
+.game-pro .gp-stage i {
+  height: 5px;
+  flex: 1;
+  border-radius: 4px;
+  background: #88859733;
+}
+.game-pro .gp-stage[data-stage='starting'] i:not(:last-child) {
+  background: #b18af4;
+}
+.game-pro .gp-stage[data-stage='ready'] i {
+  background: #45c68f;
+}
+.game-pro .gp-track {
+  display: grid;
+  gap: 12px;
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 6px;
+}
+.game-pro .gp-map {
+  display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: 1px;
+  width: min(100%, 520px);
+  aspect-ratio: 1;
+}
+.game-pro .gp-map button {
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: #88859720;
+}
+.game-pro .gp-map button[data-used='true'] {
+  background: #9162e6;
+}
+.game-pro .gp-map button:hover,
+.game-pro .gp-map button[aria-pressed='true'] {
+  background: white;
+}
+.game-pro .gp-good {
+  color: #62daa8;
+}
+.game-pro .gp-warning {
+  color: #efbd76;
+}
+.game-pro .gp-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.game-pro .gp-link input {
+  min-width: 0;
+  flex: 1;
+}

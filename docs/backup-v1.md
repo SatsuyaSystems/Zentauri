@@ -64,7 +64,7 @@ Choose **Backups → Configuration** for the following installation-wide configu
 
 The selected Docker environment does not limit a configuration backup. It covers the installation across environments. Local and S3 schedules are independent and initially disabled. Check both before assuming that backups are automatic. The server pauses changes and decryption during maintenance.
 
-The default game folder `/srv/zentauri/games/<server-name>` sits beneath the installation directory. Offline and online manager backups skip both `games/` and `game-archives/`. The automatic game backup schedule in `game-schedules.json` travels with the configuration. Use **Game servers → Backups → Download** to keep an independent copy of the game data away from this host. A restored stack definition still points to its configured storage. Check that the intended files are present before redeploying a restored stack.
+The default game folder `/srv/zentauri/games/<server-name>` sits beneath the installation directory. Offline and online manager backups skip both `games/` and `game-archives/`. The controller configuration includes backup schedules in `game-schedules.json` and restart and update preferences in `game-maintenance.json`. Review these schedules before running a restored controller. Use **Game servers → Backups → Download** to keep an independent copy of the game data away from this host. A restored stack definition still points to its configured storage. Check that the intended files are present before redeploying a restored stack.
 
 ## Safeguard the installation key first
 

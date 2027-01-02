@@ -1,0 +1,192 @@
+.z-undo {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 51;
+  max-width: calc(100vw - 32px);
+  border: 1px solid #56417d;
+  background: #1a1626;
+  padding: 10px 12px 10px 18px;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #0006;
+  font-size: 13px;
+}
+.z-undo svg {
+  flex-shrink: 0;
+}
+.z-undo button {
+  flex-shrink: 0;
+}
+body:has(.terminal-dock.minimized) .z-undo {
+  bottom: 76px;
+}
+body:has(.terminal-dock:not(.minimized)) .z-undo {
+  bottom: calc(min(54dvh, 500px) + 12px);
+}
+.z-recent {
+  margin-top: 20px;
+}
+.z-recent summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.z-recent a span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.z-recent a small {
+  font-size: 10px;
+  margin-left: auto;
+}
+.compact .z-recent {
+  display: none;
+}
+.v5-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.v5-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.v5-row > strong,
+.v5-row > .fill {
+  flex: 1 1 152px;
+  min-width: 0;
+}
+.v5-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.v5-item:last-child {
+  border-bottom: 0;
+}
+.v5-grid > *,
+.v5-row > *,
+.v5-panel select,
+.v5-panel input {
+  min-width: 0;
+  max-width: 100%;
+}
+.v5-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v5-panel h2 svg,
+.v5-panel .icon-btn svg,
+.z-recent svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.v5-panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 46vh;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+}
+.v5-panel label:has(> input[type='checkbox']) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.v5-panel input[type='checkbox'] {
+  width: 16px;
+}
+@media (max-width: 650px) {
+  .z-undo {
+    font-size: 12px;
+    gap: 7px;
+    bottom: 72px;
+  }
+  .v5-panel button,
+  .v5-panel select {
+    min-height: 40px;
+  }
+  .v5-row {
+    gap: 8px;
+  }
+  .v5-panel .v5-row > label {
+    flex: 1 1 175px;
+  }
+  .v5-panel table :is(td, th) {
+    padding: 10px 12px;
+  }
+}
+.v5-app {
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.v5-app:hover {
+  border-color: #9365ec;
+  background: #1a1625;
+}
+.v5-panel .app-icon,
+.v5-panel .store-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.v5-panel .app-icon img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.v5-panel a svg {
+  width: 16px;
+  vertical-align: middle;
+}
+.v5-row > svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.v5-panel .v5-row > input[type='search'] {
+  max-width: min(100%, 290px);
+}
+.v5-panel details > summary {
+  cursor: pointer;
+  line-height: 1.55;
+}
+.v5-panel img {
+  height: auto;
+  object-fit: contain;
+}
+.v5-panel .v5-item label input[type='checkbox'] {
+  flex-shrink: 0;
+}
+.v5-panel .v5-row code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (min-width: 920px) {
+  .v5-panel > .v5-grid:has(> .v5-app) {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+}
